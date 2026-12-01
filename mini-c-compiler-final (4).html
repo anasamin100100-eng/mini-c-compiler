@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6d28d9">
+<title>Mini C Compiler</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3fb;--surface:#fff;--text:#1c1430;--muted:#6a6082;--accent:#6d28d9;--accentText:#fff;--border:#ddd5ee;--error:#b91c1c;--warn:#a16207;--success:#15803d;--soft:#f0eafb;--code:#171326;--codeText:#eee9fa}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b0714;--surface:#140e23;--text:#ece6f8;--muted:#a99dbf;--accent:#a78bfa;--accentText:#160d27;--border:#332747;--error:#f87171;--warn:#fbbf24;--success:#4ade80;--soft:#241a37;--code:#090611;--codeText:#eee9fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1440px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px))}header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}h1{font-size:25px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:13px;margin:15px 0 6px;color:var(--muted)}p.sub{margin:3px 0 0;color:var(--muted)}button,select{font:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:var(--surface);color:var(--text);cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:var(--accentText);font-weight:650}button:hover{filter:brightness(.97)}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}.editor-panel{display:flex;flex-direction:column}.editor-head,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.editor-head{margin-bottom:9px}textarea{width:100%;min-height:560px;resize:vertical;border:1px solid var(--border);border-radius:9px;background:var(--code);color:var(--codeText);padding:14px;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}.toolbar{justify-content:flex-start;margin-top:10px}.hint{font-size:12px;color:var(--muted)}.status{margin:0 0 10px;padding:9px 11px;border-radius:8px;background:var(--soft);font-size:13px}.status.good{color:var(--success)}.status.bad{color:var(--error)}.status.warn{color:var(--warn)}.tabs{display:flex;gap:5px;overflow-x:auto;padding-bottom:9px;border-bottom:1px solid var(--border);margin-bottom:12px}.tabs button{white-space:nowrap;font-size:12px;padding:6px 10px}.tabs button.active{background:var(--accent);border-color:var(--accent);color:var(--accentText)}.output{min-height:480px;max-height:680px;overflow:auto}.muted{color:var(--muted)}.error{color:var(--error)}.warning{color:var(--warn)}.success{color:var(--success)}pre{white-space:pre;overflow:auto;margin:0;padding:12px;border-radius:8px;background:var(--code);color:var(--codeText);font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}th{color:var(--muted);font-weight:650;position:sticky;top:0;background:var(--surface)}.pill{display:inline-block;padding:2px 7px;border-radius:20px;background:var(--soft);font-size:11px}.issue{padding:9px 10px;border-left:3px solid var(--error);background:var(--soft);margin:7px 0;border-radius:4px}.issue.warning{border-left-color:var(--warn)}.issue.pass{border-left-color:var(--success)}.tree ul{list-style:none;margin:0;padding-left:20px;border-left:1px solid var(--border)}.tree li{position:relative;padding:3px 0 3px 12px}.tree li:before{content:"";position:absolute;left:0;top:14px;width:9px;border-top:1px solid var(--border)}.tree-node{display:inline-block;padding:3px 8px;border:1px solid var(--border);border-radius:6px;background:var(--soft);font:12px ui-monospace,monospace}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{padding:10px;border:1px solid var(--border);border-radius:8px}.metric strong{display:block;font-size:20px}.empty{color:var(--muted);padding:18px 4px}.change{padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px}.runout{padding:12px;border-radius:8px;background:var(--code);color:var(--codeText);font:13px/1.7 ui-monospace,monospace;white-space:pre-wrap;min-height:100px}.footer{margin-top:14px;color:var(--muted);font-size:12px}.top-actions{display:flex;gap:7px;flex-wrap:wrap}
+@media(max-width:900px){.layout{grid-template-columns:1fr}textarea{min-height:390px}.output{min-height:360px;max-height:600px}}@media(max-width:520px){main{padding:calc(14px + env(safe-area-inset-top,0px)) 10px calc(28px + env(safe-area-inset-bottom,0px))}header{flex-direction:column}h1{font-size:22px}.panel{padding:10px}.grid2{grid-template-columns:1fr}}
+.theory-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}.theory-controls label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px;font-size:12px;color:var(--muted)}.theory-controls label.wide{flex-basis:100%}.theory-controls input,.theory-controls select{font:13px ui-monospace,monospace;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--code);color:var(--codeText)}.theory-controls textarea{width:100%;min-height:100px;font:13px/1.6 ui-monospace,monospace;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--code);color:var(--codeText)}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Mini C Compiler</h1><p class="sub">A browser-based compiler pipeline: tokens → AST → semantic checks → TAC → optimization → pseudo-assembly → execution.</p></div><div class="top-actions"><button id="themeBtn" type="button">Toggle theme</button><button id="resetBtn" type="button">Reset example</button><button id="testBtn" type="button">Run self-tests</button></div></header>
+<div class="layout">
+<section class="panel editor-panel"><div class="editor-head"><h2>Source code</h2><select id="exampleSelect" aria-label="Choose example"><option value="Shopping">Shopping</option><option value="Arithmetic">Arithmetic</option><option value="Parentheses">Parentheses</option><option value="While">While</option><option value="Calculator">Calculator</option><option value="Student">Student</option><option value="Main function: loops">Main function: loops</option><option value="Optimization demo">Optimization demo</option><option value="Semantic errors">Semantic errors</option><option value="Syntax errors">Syntax errors</option><option value="Casts and chars">Casts and chars</option></select></div>
+<textarea id="source" spellcheck="false" aria-label="C source code"></textarea>
+<div class="toolbar"><button class="primary" id="compileBtn" type="button">Compile</button><button id="clearBtn" type="button">Clear</button><span class="hint">Ctrl + Enter to compile</span></div>
+<div class="footer">Supported subset: int main() or top-level statements (an implicit main); int, float and signed 8-bit char variables; blocks; if/else; while; return; assignments; arithmetic, comparison and logical expressions. int arithmetic wraps at 32 bits. Float arithmetic is simulated using IEEE-754 binary32. Arrays, pointers, function parameters/calls, break/continue and standard I/O are not supported. This is not a full ISO C compiler.</div></section>
+<section class="panel"><div id="status" class="status">Ready.</div><nav class="tabs" id="tabs" aria-label="Compiler phases"><button data-tab="overview" class="active">Overview</button><button data-tab="tokens">Lexical</button><button data-tab="ast">Syntax / AST</button><button data-tab="semantic">Semantic</button><button data-tab="tac">TAC</button><button data-tab="optimized">Optimized</button><button data-tab="target">Target</button><button data-tab="execution">Execution</button><button data-tab="dfa">DFA Lexer</button><button data-tab="firstfollow">FIRST/FOLLOW</button><button data-tab="ll1">LL(1)</button><button data-tab="lr0">LR(0) Items</button><button data-tab="slr">SLR(1)</button><button data-tab="opprec">Op-Precedence</button></nav><div id="output" class="output"><div class="empty">Compile the example to inspect each compiler phase.</div></div></section>
+</div>
+</main>
+<script>
+'use strict';
+const EXAMPLES=[
+`int main() {
+  int a = 4, b = 2 * 3 + 1;
+  int sum = 0;
+  int i = 0;
+  while (i < b) {
+    sum = sum + i * (2 + 3);
+    i = i + 1;
+  }
+  if (sum > 20) {
+    a = sum - a;
+  } else {
+    a = 0;
+  }
+  return a;
+}`,
+`int main() {
+  int x = 5;
+  int x = 6;
+  float f = 2.5;
+  x = f * 2;
+  y = x + 1;
+  return x / 0;
+}`,
+`int main() {
+  int w = 3 * 4;
+  int h = w + 8 / 2;
+  int area = w * h;
+  int unused = 10 - 2;
+  if (1) { area = area + 0; }
+  return area;
+}`,
+`int main() {
+  int x = 10
+  if (x > ) {
+    x = 2;
+  }
+  return x;
+}`,
+`int main() {
+  int a = 7 / 2;
+  float f = 7;
+  float g = f / 2;
+  char c = '-';
+  int k = g * 2;
+  return a + c + k;
+}`
+];
+
+const SAMPLES={
+'Shopping':`int price;
+int discount;
+int amount;
+int finalPrice;
+int category;
+
+price = 2000;
+discount = 10;
+amount = price - (price * discount / 100);
+finalPrice = amount + 50;
+
+if (finalPrice > 1500)
+    category = 1;
+else
+    category = 2;`,
+'Arithmetic':`int a = 12;
+int b = 5;
+int sum = a + b;
+int diff = a - b;
+int prod = a * b;
+int quot = a / b;
+int rem = a % b;
+int neg = -a + b * 2;`,
+'Parentheses':`int x = 3;
+int y = 4;
+int result = ((x + y) * (x - 1)) / (y - 2);
+int check = (x * (y + 1)) - ((x + y) * 2);`,
+'While':`int n = 1;
+int total = 0;
+while (n <= 5) {
+    total = total + n * n;
+    n = n + 1;
+}`,
+'Calculator':`int a = 12;
+int b = 4;
+int op = 3;
+int result;
+
+if (op == 1)
+    result = a + b;
+else if (op == 2)
+    result = a - b;
+else if (op == 3)
+    result = a * b;
+else
+    result = a / b;`,
+'Student':`int mathScore = 78;
+int scienceScore = 85;
+int englishScore = 69;
+int total = mathScore + scienceScore + englishScore;
+int average = total / 3;
+int passed = 0;
+
+if (average >= 60 && mathScore >= 50 && englishScore >= 50)
+    passed = 1;`,
+'Main function: loops':EXAMPLES[0],
+'Optimization demo':EXAMPLES[2],
+'Semantic errors':EXAMPLES[1],
+'Syntax errors':EXAMPLES[3],
+'Casts and chars':EXAMPLES[4]
+};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEYWORDS=new Set(['int','float','char','void','if','else','while','return']);
+const TYPES=new Set(['int','float','char']);
+const PRECEDENCE=[['||'],['&&'],['==','!='],['<','>','<=','>='],['+','-'],['*','/','%']];
+const ESCAPES=new Set(['\\n','\\t','\\r','\\0','\\\\',"\\'",'\\"']);
+const ESC_VALUE={'\\n':10,'\\t':9,'\\r':13,'\\0':0,'\\\\':92,"\\'":39,'\\"':34};
+let result=null,currentTab='overview';
+
+class CompileError extends Error{constructor(type,message,line,column){super(message);this.type=type;this.line=line;this.column=column;}}
+
+/* Shared value helpers. Every phase (constant folding, AST interpreter, TAC interpreter) uses these, so their results agree. */
+function charValue(raw){const c=raw.length===2&&raw[0]==='\\'?(ESC_VALUE[raw]??0):(raw.charCodeAt(0)||0);return((c+128)&255)-128;}
+function fitValue(v,t){v=Number(v);if(t==='int')return Math.trunc(v)|0;if(t==='char')return((Math.trunc(v)+128)&255)-128;if(t==='float')return Math.fround(v);return v;}
+const isNum=s=>s!==undefined&&s!==null&&/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(s));
+function calculate(op,a,b,float=false){
+ a=Number(a);b=Number(b);
+ if(float){a=Math.fround(a);b=Math.fround(b);}
+ let v;
+ switch(op){
+  case'+':v=float?a+b:(a+b)|0;break;
+  case'-':v=float?a-b:(a-b)|0;break;
+  case'*':v=float?a*b:Math.imul(a,b);break;
+  case'/':if(b===0)return null;v=float?a/b:(Math.trunc(a/b)|0);break;
+  case'%':if(b===0||float)return null;v=(a%b)|0;break;
+  case'<':v=+(a<b);break;case'>':v=+(a>b);break;case'<=':v=+(a<=b);break;case'>=':v=+(a>=b);break;
+  case'==':v=+(a===b);break;case'!=':v=+(a!==b);break;
+  case'&&':v=+(!!a&&!!b);break;case'||':v=+(!!a||!!b);break;
+  default:return null;
+ }
+ if(float&&['+','-','*','/'].includes(op))v=Math.fround(v);
+ if(!Number.isFinite(v))return null;
+ return String(v);
+}
+// One constant evaluator for the whole compiler. Returns null when the value is not known at compile time.
+function constValue(n){
+ if(!n)return null;
+ switch(n.type){
+  case'NumberLiteral':return Number(n.value);
+  case'CharLiteral':return charValue(n.value);
+  case'UnaryExpression':{const a=constValue(n.argument);if(a===null)return null;return n.operator==='-'?-a:n.operator==='!'?Number(!a):a;}
+  case'BinaryExpression':{
+   const a=constValue(n.left),b=constValue(n.right);
+   if(a===null||b===null)return null;
+   if(n.operator==='&&')return Number(!!a&&!!b);
+   if(n.operator==='||')return Number(!!a||!!b);
+   const v=calculate(n.operator,a,b,n.left.resultType==='float'||n.right.resultType==='float');
+   return v===null?null:Number(v);
+  }
+  default:return null;
+ }
+}
+// Can control reach the end of this statement? A while loop whose condition is constant true never exits.
+function fallsThrough(n){
+ switch(n.type){
+  case'ReturnStatement':return false;
+  case'BlockStatement':return n.body.every(fallsThrough);
+  case'IfStatement':{const v=constValue(n.test);if(v!==null)return v?fallsThrough(n.consequent):(n.alternate?fallsThrough(n.alternate):true);return !n.alternate||fallsThrough(n.consequent)||fallsThrough(n.alternate);}
+  case'WhileStatement':{const v=constValue(n.test);return v===null||v===0;}
+  default:return true;
+ }
+}
+
+/* 1. Lexical analysis */
+function lex(source){
+ const tokens=[],errors=[];let i=0,line=1,col=1;const n=source.length;
+ const adv=k=>{for(let j=0;j<k&&i<n;j++){if(source[i]==='\n'){line++;col=1;}else col++;i++;}};
+ const push=(kind,value,l,c)=>tokens.push({kind,value,line:l,column:c});
+ const err=(msg,l,c)=>errors.push(new CompileError('Lexical error',msg,l,c));
+ while(i<n){
+  const l=line,c=col,ch=source[i];
+  if(/\s/.test(ch)){adv(1);continue;}
+  if(source.startsWith('//',i)){while(i<n&&source[i]!=='\n')adv(1);continue;}
+  if(source.startsWith('/*',i)){adv(2);let closed=false;while(i<n){if(source.startsWith('*/',i)){adv(2);closed=true;break;}adv(1);}if(!closed)err('Unterminated block comment.',l,c);continue;}
+  if(/[A-Za-z_]/.test(ch)){let s='';while(i<n&&/[A-Za-z0-9_]/.test(source[i])){s+=source[i];adv(1);}push(KEYWORDS.has(s)?'KEYWORD':'IDENTIFIER',s,l,c);continue;}
+  if(/[0-9]/.test(ch)||(ch==='.'&&/[0-9]/.test(source[i+1]||''))){
+   let s='';
+   if(ch==='.'){s+='.';adv(1);while(i<n&&/[0-9]/.test(source[i])){s+=source[i];adv(1);}}
+   else{while(i<n&&/[0-9]/.test(source[i])){s+=source[i];adv(1);}if(source[i]==='.'){s+='.';adv(1);while(i<n&&/[0-9]/.test(source[i])){s+=source[i];adv(1);}}}
+   if(source[i]==='e'||source[i]==='E'){
+    s+=source[i];adv(1);
+    if(source[i]==='+'||source[i]==='-'){s+=source[i];adv(1);}
+    if(!/[0-9]/.test(source[i]||''))err('Malformed exponent in numeric literal.',l,c);
+    else while(i<n&&/[0-9]/.test(source[i])){s+=source[i];adv(1);}
+   }
+   if(!isNum(s))err(`Malformed numeric literal '${s}'.`,l,c);
+   else push('NUMBER',s,l,c);
+   continue;
+  }
+  if(ch==="'"){
+   adv(1);let value='';
+   if(i<n&&source[i]!=='\n'&&source[i]!=="'"){
+    if(source[i]==='\\'&&i+1<n){value=source.slice(i,i+2);adv(2);if(!ESCAPES.has(value))err(`Unsupported character escape '${value}'.`,l,c);}
+    else{value=source[i];adv(1);}
+   }
+   if(source[i]!=="'"){
+    err("Malformed character literal. Use one character, for example 'A'.",l,c);
+    while(i<n&&source[i]!=="'"&&source[i]!=='\n')adv(1);
+    if(source[i]==="'")adv(1);
+   }else{
+    adv(1);
+    if(value==='')err('Empty character literal.',l,c);
+    else push('CHAR_LITERAL',value,l,c);
+   }
+   continue;
+  }
+  const two=source.substr(i,2);
+  if(['==','!=','<=','>=','&&','||'].includes(two)){push('OPERATOR',two,l,c);adv(2);continue;}
+  if('+-*/%=<>!'.includes(ch)){push('OPERATOR',ch,l,c);adv(1);continue;}
+  if('(){};,'.includes(ch)){push('PUNCTUATION',ch,l,c);adv(1);continue;}
+  err(`Unexpected character '${ch}'.`,l,c);adv(1);
+ }
+ tokens.push({kind:'EOF',value:'<EOF>',line,column:col});
+ return{tokens,errors};
+}
+
+/* 2. Syntax analysis (recursive descent) */
+function parse(tokens){
+ let p=0;
+ const peek=()=>tokens[p];
+ const take=()=>{const t=tokens[p];if(p<tokens.length-1)p++;return t;};
+ // A character literal such as ';' must never be mistaken for punctuation or an operator.
+ const is=v=>{const t=peek();return t.kind!=='CHAR_LITERAL'&&t.value===v;};
+ const isOp=(...vs)=>peek().kind==='OPERATOR'&&vs.includes(peek().value);
+ const at=t=>({line:t.line,column:t.column});
+ const fail=(msg,t=peek())=>{throw new CompileError('Syntax error',msg,t.line,t.column);};
+ const describe=t=>t.kind==='EOF'?'end of file':t.value;
+ function expect(v){if(!is(v))fail(`Expected '${v}' but found '${describe(peek())}'.`);return take();}
+ function parsePrimary(){
+  const t=take();
+  if(t.kind==='NUMBER')return{type:'NumberLiteral',value:t.value,dataType:t.value.includes('.')?'float':'int',...at(t)};
+  if(t.kind==='CHAR_LITERAL')return{type:'CharLiteral',value:t.value,...at(t)};
+  if(t.kind==='IDENTIFIER')return{type:'Identifier',name:t.value,...at(t)};
+  if(t.kind==='PUNCTUATION'&&t.value==='('){const e=parseExpression();expect(')');return e;}
+  fail(t.kind==='EOF'?'Expected an expression but reached end of file.':`Unexpected '${t.value}' in expression.`,t);
+ }
+ function parseUnary(){
+  if(isOp('-','+','!')){const op=take();return{type:'UnaryExpression',operator:op.value,argument:parseUnary(),...at(op)};}
+  return parsePrimary();
+ }
+ function parseBinary(level=0){
+  if(level===PRECEDENCE.length)return parseUnary();
+  let left=parseBinary(level+1);
+  while(isOp(...PRECEDENCE[level])){const op=take();const right=parseBinary(level+1);left={type:'BinaryExpression',operator:op.value,left,right,...at(op)};}
+  return left;
+ }
+ function parseExpression(){return parseBinary();}
+ function parseDeclaration(){
+  const type=take();const declarations=[];
+  do{
+   const id=take();
+   if(id.kind!=='IDENTIFIER')fail('Expected a variable name after the type.',id);
+   let init=null;if(is('=')){take();init=parseExpression();}
+   declarations.push({type:'VariableDeclaration',dataType:type.value,name:id.value,initializer:init,...at(id)});
+  }while(is(',')&&take());
+  expect(';');
+  return declarations.length===1?declarations[0]:{type:'DeclarationGroup',declarations,...at(type)};
+ }
+ function parseBlock(){
+  const open=expect('{');const body=[];
+  while(!is('}')){if(peek().kind==='EOF')fail("Missing closing '}' before end of file.");body.push(parseStatement());}
+  take();
+  return{type:'BlockStatement',body,...at(open)};
+ }
+ function parseStatement(){
+  const t=peek();
+  if(is('{'))return parseBlock();
+  if(t.kind==='KEYWORD'&&TYPES.has(t.value))return parseDeclaration();
+  if(t.kind==='KEYWORD'&&t.value==='if'){
+   take();expect('(');const test=parseExpression();expect(')');
+   const consequent=parseStatement();let alternate=null;
+   if(peek().kind==='KEYWORD'&&peek().value==='else'){take();alternate=parseStatement();}
+   return{type:'IfStatement',test,consequent,alternate,...at(t)};
+  }
+  if(t.kind==='KEYWORD'&&t.value==='while'){
+   take();expect('(');const test=parseExpression();expect(')');
+   return{type:'WhileStatement',test,body:parseStatement(),...at(t)};
+  }
+  if(t.kind==='KEYWORD'&&t.value==='return'){
+   take();const argument=is(';')?null:parseExpression();expect(';');
+   return{type:'ReturnStatement',argument,...at(t)};
+  }
+  if(t.kind==='IDENTIFIER'&&tokens[p+1]?.kind==='OPERATOR'&&tokens[p+1].value==='='){
+   take();take();const right=parseExpression();expect(';');
+   return{type:'AssignmentStatement',name:t.value,right,...at(t)};
+  }
+  if(is(';')){take();return{type:'EmptyStatement',...at(t)};}
+  const expression=parseExpression();expect(';');
+  return{type:'ExpressionStatement',expression,...at(t)};
+ }
+ // Explicit form: int main() { ... }
+ if(peek().kind==='KEYWORD'&&peek().value==='int'&&tokens[p+1]?.value==='main'&&tokens[p+2]?.value==='('){
+  take();take();expect('(');expect(')');
+  const body=parseBlock();
+  if(peek().kind!=='EOF')fail('Unexpected code after the main function.');
+  return{type:'Program',returnType:'int',functionName:'main',body,line:1,column:1};
+ }
+ // Any other function definition is rejected.
+ if(peek().kind==='KEYWORD'&&(peek().value==='int'||peek().value==='void')&&tokens[p+1]?.kind==='IDENTIFIER'&&tokens[p+2]?.value==='(')
+  fail("Only the entry function 'int main()' is supported.",tokens[p+1]);
+ // Implicit form: top-level statements are the body of main. As with C99's main, it ends with an implicit return 0.
+ const stmts=[];
+ while(peek().kind!=='EOF')stmts.push(parseStatement());
+ const last=stmts.length?stmts[stmts.length-1].line:1;
+ stmts.push({type:'ReturnStatement',argument:{type:'NumberLiteral',value:'0',dataType:'int',line:last,column:1},line:last,column:1});
+ return{type:'Program',returnType:'int',functionName:'main',body:{type:'BlockStatement',body:stmts,line:1,column:1},line:1,column:1};
+}
+
+function children(n){
+ switch(n.type){
+  case'Program':return[n.body];
+  case'BlockStatement':return n.body;
+  case'DeclarationGroup':return n.declarations;
+  case'VariableDeclaration':return n.initializer?[n.initializer]:[];
+  case'AssignmentStatement':return[n.right];
+  case'IfStatement':return[n.test,n.consequent,...(n.alternate?[n.alternate]:[])];
+  case'WhileStatement':return[n.test,n.body];
+  case'ReturnStatement':return n.argument?[n.argument]:[];
+  case'ExpressionStatement':return[n.expression];
+  case'BinaryExpression':return[n.left,n.right];
+  case'UnaryExpression':return[n.argument];
+  default:return[];
+ }
+}
+function nodeLabel(n){
+ switch(n.type){
+  case'Program':return`Program (${n.returnType} ${n.functionName})`;
+  case'BlockStatement':return'Block';
+  case'DeclarationGroup':return'Declaration group';
+  case'VariableDeclaration':return`${n.dataType} ${n.name}`;
+  case'NumberLiteral':return`Number: ${n.value}`;
+  case'CharLiteral':return`Char: '${n.value}'`;
+  case'Identifier':return`Identifier: ${n.name}`;
+  case'BinaryExpression':return`Binary: ${n.operator}`;
+  case'UnaryExpression':return`Unary: ${n.operator}`;
+  case'AssignmentStatement':return`Assignment: ${n.name}`;
+  case'IfStatement':return'If statement';
+  case'WhileStatement':return'While statement';
+  case'ReturnStatement':return'Return';
+  case'ExpressionStatement':return'Expression';
+  case'EmptyStatement':return'Empty statement';
+  default:return n.type;
+ }
+}
+function renderTree(n){return `<ul><li><span class="tree-node">${esc(nodeLabel(n))}</span>${children(n).map(renderTree).join('')}</li></ul>`;}
+
+/* 3. Semantic analysis */
+function analyze(ast){
+ const scopes=[new Map()],symbols=[],errors=[],warnings=[],nameCounts=new Map();
+ let initialized=new Set();
+ const lookup=name=>{for(let i=scopes.length-1;i>=0;i--)if(scopes[i].has(name))return scopes[i].get(name);return null;};
+ const err=(type,msg,n)=>errors.push(new CompileError(type,msg,n.line,n.column||1));
+ const warn=(type,msg,n)=>warnings.push(new CompileError(type,msg,n.line,n.column||1));
+ function expr(n){const t=expr0(n);n.resultType=t;return t;}
+ function expr0(n){
+  switch(n.type){
+   case'NumberLiteral':return n.dataType;
+   case'CharLiteral':return'char';
+   case'Identifier':{
+    const s=lookup(n.name);
+    if(!s){err('Semantic error',`Variable '${n.name}' is not declared in this scope.`,n);return'error';}
+    n.tacName=s.tacName;
+    if(!initialized.has(s.id))err('Semantic error',`Variable '${n.name}' may be used before it is initialized.`,n);
+    return s.dataType;
+   }
+   case'UnaryExpression':{
+    const t=expr(n.argument);
+    return n.operator==='!'||t==='char'?'int':t;
+   }
+   case'BinaryExpression':{
+    const a=expr(n.left),b=expr(n.right),op=n.operator;
+    if((op==='/'||op==='%')&&n.right.type==='NumberLiteral'&&Number(n.right.value)===0)err('Semantic error','Division or modulo by zero.',n);
+    if(op==='%'&&(a==='float'||b==='float'))err('Type error','Modulo requires integer operands; float operands are invalid.',n);
+    if(['&&','||','==','!=','<','>','<=','>='].includes(op))return'int';
+    if(a==='char'||b==='char')warn('Type warning','char operands are promoted to int for arithmetic.',n);
+    return a==='float'||b==='float'?'float':'int';
+   }
+   default:return'error';
+  }
+ }
+ function compatible(target,source,n,where){
+  if(source==='error'||target==='error')return;
+  if(target==='char'&&source!=='char')warn('Type warning',`Implicit ${source}-to-char conversion in ${where}; signed 8-bit char is used.`,n);
+  else if(target==='int'&&source==='float')warn('Type warning',`Implicit float-to-int conversion in ${where}; fractional part is discarded.`,n);
+  else if(target==='float'&&source!=='float')warn('Type warning',`Implicit ${source}-to-float conversion in ${where}; binary32 is used.`,n);
+ }
+ // Each declaration gets a unique TAC name: x, then x.1, x.2 for shadowing. Names like t1 are renamed so they cannot clash with temporaries.
+ function declare(n){
+  const scope=scopes[scopes.length-1];
+  if(scope.has(n.name)){err('Semantic error',`Variable '${n.name}' is already declared in this scope.`,n);if(n.initializer)expr(n.initializer);return null;}
+  const count=(nameCounts.get(n.name)||0)+1;nameCounts.set(n.name,count);
+  let tacName=count===1?n.name:`${n.name}.${count-1}`;
+  if(/^t\d+$/.test(tacName))tacName+='_';
+  const sym={id:symbols.length+1,name:n.name,dataType:n.dataType,scope:scopes.length-1,line:n.line,tacName,initialized:false};
+  scope.set(n.name,sym);symbols.push(sym);n.tacName=tacName;
+  return sym;
+ }
+ function stmt(n){
+  switch(n.type){
+   case'Program':stmt(n.body);break;
+   case'BlockStatement':scopes.push(new Map());n.body.forEach(stmt);scopes.pop();break;
+   case'DeclarationGroup':n.declarations.forEach(stmt);break;
+   case'VariableDeclaration':{
+    const sym=declare(n);if(!sym)break;
+    n.targetType=n.dataType;
+    if(n.initializer){const t=expr(n.initializer);compatible(n.dataType,t,n,'initialization');initialized.add(sym.id);sym.initialized=true;}
+    break;
+   }
+   case'AssignmentStatement':{
+    const sym=lookup(n.name),t=expr(n.right);
+    if(!sym)err('Semantic error',`Cannot assign to undeclared variable '${n.name}'.`,n);
+    else{n.targetType=sym.dataType;n.targetTacName=sym.tacName;compatible(sym.dataType,t,n,'assignment');initialized.add(sym.id);sym.initialized=true;}
+    break;
+   }
+   case'IfStatement':{
+    expr(n.test);
+    const known=constValue(n.test);
+    // Both branches are checked, so errors in dead code are still reported.
+    const before=new Set(initialized);
+    stmt(n.consequent);
+    const thenSet=new Set(initialized);
+    initialized=new Set(before);
+    if(n.alternate)stmt(n.alternate);
+    const elseSet=new Set(initialized);
+    if(known!==null)initialized=known?thenSet:(n.alternate?elseSet:before);
+    else initialized=n.alternate?new Set([...thenSet].filter(x=>elseSet.has(x))):before;
+    break;
+   }
+   case'WhileStatement':{expr(n.test);const before=new Set(initialized);stmt(n.body);initialized=before;break;}
+   case'ReturnStatement':{
+    if(!n.argument){err('Type error','int main() must return a value.',n);break;}
+    const t=expr(n.argument);compatible('int',t,n,'return');
+    break;
+   }
+   case'ExpressionStatement':expr(n.expression);break;
+   case'EmptyStatement':break;
+  }
+ }
+ stmt(ast);
+ if(fallsThrough(ast.body))err('Control-flow error',`Function '${ast.functionName}' may reach its end without returning an int value.`,ast.body);
+ for(const sym of symbols)sym.initialized=initialized.has(sym.id);
+ return{symbols,errors,warnings};
+}
+
+/* Removes statements that can never run, at the AST level. */
+function pruneUnreachable(ast,logs=[]){
+ function visit(b){
+  const out=[];let stopped=false;
+  for(const x of b.body){
+   if(stopped){logs.push(`Removed unreachable statement at line ${x.line}.`);continue;}
+   out.push(x);visitStmt(x);
+   if(!fallsThrough(x))stopped=true;
+  }
+  b.body=out;
+ }
+ function visitStmt(x){
+  if(x.type==='BlockStatement')visit(x);
+  else if(x.type==='IfStatement'){visitStmt(x.consequent);if(x.alternate)visitStmt(x.alternate);}
+  else if(x.type==='WhileStatement')visitStmt(x.body);
+ }
+ visit(ast.body);
+ return logs;
+}
+
+/* 4. Three-address code */
+function generateTAC(ast){
+ const code=[];let temp=0,label=0;
+ const T=()=>`t${++temp}`,L=()=>`.L${++label}`;
+ // Assignments record the target type. A cast is shown only when the conversion is visible (float to int/char, or narrowing to char).
+ const asg=(r,e,to)=>{
+  const a=ex(e),src=e.resultType;
+  const cast=to&&((src==='float'&&to!=='float')||(to==='char'&&src!=='char'))?to:undefined;
+  code.push(cast?{op:'=',a,r,to,cast}:{op:'=',a,r,to});
+ };
+ function ex(n){
+  switch(n.type){
+   case'NumberLiteral':return n.value;
+   case'CharLiteral':return String(charValue(n.value));
+   case'Identifier':return n.tacName||n.name;
+   case'UnaryExpression':{const a=ex(n.argument),r=T();code.push({op:'u'+n.operator,a,r,temp:true});return r;}
+   case'BinaryExpression':{
+    if(n.operator==='&&'){
+     const r=T(),no=L(),end=L();const a=ex(n.left);
+     code.push({op:'ifFalse',a,l:no});
+     const b=ex(n.right);
+     code.push({op:'ifFalse',a:b,l:no},{op:'=',a:'1',r,temp:true},{op:'goto',l:end},{op:'label',l:no},{op:'=',a:'0',r,temp:true},{op:'label',l:end});
+     return r;
+    }
+    if(n.operator==='||'){
+     const r=T(),right=L(),no=L(),end=L();const a=ex(n.left);
+     code.push({op:'ifFalse',a,l:right},{op:'=',a:'1',r,temp:true},{op:'goto',l:end},{op:'label',l:right});
+     const b=ex(n.right);
+     code.push({op:'ifFalse',a:b,l:no},{op:'=',a:'1',r,temp:true},{op:'goto',l:end},{op:'label',l:no},{op:'=',a:'0',r,temp:true},{op:'label',l:end});
+     return r;
+    }
+    const a=ex(n.left),b=ex(n.right),r=T();
+    code.push({op:n.operator,a,b,r,temp:true,fl:n.left.resultType==='float'||n.right.resultType==='float'});
+    return r;
+   }
+   default:return'0';
+  }
+ }
+ function st(n){
+  switch(n.type){
+   case'Program':st(n.body);break;
+   case'BlockStatement':n.body.forEach(st);break;
+   case'DeclarationGroup':n.declarations.forEach(st);break;
+   case'VariableDeclaration':if(n.initializer)asg(n.tacName,n.initializer,n.dataType);break;
+   case'AssignmentStatement':asg(n.targetTacName||n.name,n.right,n.targetType);break;
+   case'ExpressionStatement':ex(n.expression);break;
+   case'IfStatement':{
+    const c=ex(n.test),elseL=L(),endL=n.alternate?L():elseL;
+    code.push({op:'ifFalse',a:c,l:elseL});
+    st(n.consequent);
+    if(n.alternate){code.push({op:'goto',l:endL},{op:'label',l:elseL});st(n.alternate);code.push({op:'label',l:endL});}
+    else code.push({op:'label',l:elseL});
+    break;
+   }
+   case'WhileStatement':{
+    const start=L(),end=L();
+    code.push({op:'label',l:start});
+    const c=ex(n.test);
+    code.push({op:'ifFalse',a:c,l:end});
+    st(n.body);
+    code.push({op:'goto',l:start},{op:'label',l:end});
+    break;
+   }
+   case'ReturnStatement':code.push({op:'return',a:n.argument?ex(n.argument):null});break;
+   case'EmptyStatement':break;
+  }
+ }
+ st(ast);
+ return code;
+}
+
+/* Removes TAC that no path from the entry point can reach. */
+function removeUnreachableTAC(code,logs){
+ const labels=new Map();
+ code.forEach((x,i)=>{if(x.op==='label')labels.set(x.l,i);});
+ const seen=new Set(),todo=[0];
+ while(todo.length){
+  const pc=todo.pop();
+  if(!Number.isInteger(pc)||pc<0||pc>=code.length||seen.has(pc))continue;
+  seen.add(pc);
+  const x=code[pc];
+  if(x.op==='return')continue;
+  if(x.op==='goto'){todo.push(labels.get(x.l));continue;}
+  if(x.op==='ifFalse'){todo.push(labels.get(x.l),pc+1);continue;}
+  todo.push(pc+1);
+ }
+ const out=code.filter((_,i)=>seen.has(i));
+ if(out.length<code.length)logs.push(`Control-flow analysis removed ${code.length-out.length} unreachable TAC instruction(s).`);
+ return out;
+}
+
+/* 5. Optimization */
+function optimize(input){
+ let code=input.map(x=>({...x})),logs=[],changed=true,passes=0;
+ const keyOf=i=>[i.op,i.a,i.b].join('|');
+ while(changed&&passes++<8){
+  changed=false;
+  const constants=new Map(),exprs=new Map(),out=[];
+  for(const original of code){
+   const i={...original};
+   // 1. Substitute known constants.
+   for(const f of['a','b'])if(typeof i[f]==='string'&&constants.has(i[f])){i[f]=constants.get(i[f]);logs.push(`Constant propagation: ${original[f]} → ${i[f]}.`);changed=true;}
+   // 2. Simplify constant branches.
+   if(i.op==='ifFalse'&&isNum(i.a)){
+    if(Number(i.a)!==0){i.op='nop';logs.push('Removed branch with constant-true condition.');}
+    else{i.op='goto';delete i.a;logs.push('Converted constant-false branch to a jump.');}
+    changed=true;
+   }
+   if(i.op==='nop')continue;
+   // 3. Control flow: facts do not survive labels, jumps, branches or returns.
+   if(['label','goto','return','ifFalse'].includes(i.op)){out.push(i);constants.clear();exprs.clear();continue;}
+   // 4. Folding and simplification.
+   if(i.op==='='&&i.to&&isNum(i.a)){
+    const v=String(fitValue(i.a,i.to));
+    if(v!==i.a){i.a=v;changed=true;}
+    delete i.cast;
+   }
+   else if(i.op[0]==='u'&&isNum(i.a)){
+    i.a=i.op==='u-'?String(-Number(i.a)):i.op==='u!'?String(Number(!Number(i.a))):i.a;
+    i.op='=';changed=true;
+   }
+   else if(i.b!==undefined&&isNum(i.a)&&isNum(i.b)){
+    const v=calculate(i.op,i.a,i.b,!!i.fl);
+    if(v!==null){i.op='=';i.a=v;delete i.b;changed=true;logs.push(`Constant folded ${i.r} to ${v}.`);}
+   }
+   else if(i.b!==undefined){
+    const ident=(i.op==='+'&&i.b==='0')?i.a:(i.op==='+'&&i.a==='0')?i.b:(i.op==='-'&&i.b==='0')?i.a:(i.op==='*'&&i.b==='1')?i.a:(i.op==='*'&&i.a==='1')?i.b:(i.op==='/'&&i.b==='1')?i.a:undefined;
+    if(ident!==undefined){i.op='=';i.a=ident;delete i.b;changed=true;logs.push(`Identity simplified: ${i.r} = ${ident}.`);}
+    else if(i.op==='*'&&(i.a==='0'||i.b==='0')){i.op='=';i.a='0';delete i.b;changed=true;logs.push(`Zero product simplified: ${i.r} = 0.`);}
+   }
+   // 5. Reuse an identical temporary computation, if its operands have not changed.
+   if(i.temp&&i.op!=='='&&i.b!==undefined){
+    const key=keyOf(i);
+    if(exprs.has(key)){const prior=exprs.get(key).r;i.op='=';i.a=prior;delete i.b;changed=true;logs.push(`Common subexpression reused: ${i.r} = ${prior}.`);}
+   }
+   // 6. Record facts. Writing a name invalidates every fact that mentions it.
+   if(i.r){
+    for(const [key,v] of exprs)if(v.r===i.r||v.a===i.r||v.b===i.r)exprs.delete(key);
+    constants.delete(i.r);
+    if(i.op==='='){if(isNum(i.a))constants.set(i.r,i.a);}
+    else if(i.temp&&i.b!==undefined)exprs.set(keyOf(i),{r:i.r,a:i.a,b:i.b});
+   }
+   out.push(i);
+  }
+  code=out;
+ }
+ code=removeUnreachableTAC(code,logs);
+ // Remove temporaries nobody reads. Repeat, because removing one can leave another unused. Source variables are never removed.
+ let again=true,removed=0;
+ while(again){
+  again=false;
+  const used=new Set();
+  for(const i of code){if(i.a!==undefined&&i.a!==null)used.add(String(i.a));if(i.b!==undefined)used.add(String(i.b));}
+  const before=code.length;
+  code=code.filter(i=>!(i.temp&&!used.has(i.r)));
+  if(code.length<before){removed+=before-code.length;again=true;}
+ }
+ if(removed)logs.push(`Removed ${removed} unused temporary instruction(s).`);
+ return{code,logs:[...new Set(logs)],passes};
+}
+
+function formatTAC(i){
+ if(i.op==='label')return`${i.l}:`;
+ if(i.op==='goto')return`    goto ${i.l}`;
+ if(i.op==='ifFalse')return`    ifFalse ${i.a} goto ${i.l}`;
+ if(i.op==='return')return`    return${i.a===null?'':' '+i.a}`;
+ if(i.op==='=')return`    ${i.r} = ${i.cast?`(${i.cast}) `:''}${i.a}`;
+ if(i.op.startsWith('u'))return`    ${i.r} = ${i.op.slice(1)}${i.a}`;
+ return`    ${i.r} = ${i.a} ${i.op} ${i.b}`;
+}
+
+function targetCode(code){
+ const names=new Set();
+ for(const i of code)if(i.r)names.add(i.r);
+ const lines=['; Educational pseudo-assembly (not native machine code)','.data',...[...names].map(n=>`  ${n}: .word 0`),'.text','main:'];
+ const ops={'+':'ADD','-':'SUB','*':'MUL','/':'DIV','%':'MOD'};
+ const jumps={'<':'JLT','>':'JGT','<=':'JLE','>=':'JGE','==':'JEQ','!=':'JNE'};
+ let k=0;
+ for(const i of code){
+  if(i.op==='label')lines.push(`${i.l}:`);
+  else if(i.op==='goto')lines.push(`    JMP ${i.l}`);
+  else if(i.op==='ifFalse')lines.push(`    MOV R1, ${i.a}`,'    CMP R1, 0',`    JE ${i.l}`);
+  else if(i.op==='return'){if(i.a!==null)lines.push(`    MOV R0, ${i.a}`);lines.push('    RET');}
+  else if(i.op==='='){lines.push(`    MOV R1, ${i.a}`);if(i.cast)lines.push(`    CVT_${i.cast.toUpperCase()} R1`);lines.push(`    MOV ${i.r}, R1`);}
+  else if(i.op.startsWith('u')){
+   if(i.op==='u+')lines.push(`    MOV R1, ${i.a}`);
+   else if(i.op==='u-')lines.push('    MOV R1, 0',`    SUB R1, ${i.a}`);
+   else{const t=`.N${++k}`,e=`.N${k}e`;lines.push(`    MOV R1, ${i.a}`,'    CMP R1, 0',`    JE ${t}`,'    MOV R1, 0',`    JMP ${e}`,`${t}:`,'    MOV R1, 1',`${e}:`);}
+   lines.push(`    MOV ${i.r}, R1`);
+  }
+  else if(jumps[i.op]){const t=`.C${++k}`,e=`.C${k}e`;lines.push(`    MOV R1, ${i.a}`,`    CMP R1, ${i.b}`,`    ${jumps[i.op]} ${t}`,'    MOV R1, 0',`    JMP ${e}`,`${t}:`,'    MOV R1, 1',`${e}:`,`    MOV ${i.r}, R1`);}
+  else lines.push(`    MOV R1, ${i.a}`,`    ${ops[i.op]||'OP_'+i.op} R1, ${i.b}`,`    MOV ${i.r}, R1`);
+ }
+ return lines.join('\n');
+}
+
+/* 6. Execution: AST interpreter */
+function execute(ast,maxSteps=100000){
+ const scopes=[new Map()],types=[new Map()],errors=[];
+ let steps=0,returned=false,returnValue=null,finalVars=[];
+ const tick=()=>{if(++steps>maxSteps)throw Error('Execution step limit exceeded (possible infinite loop).');};
+ const lookup=name=>{for(let i=scopes.length-1;i>=0;i--)if(scopes[i].has(name))return scopes[i].get(name);return undefined;};
+ const assign=(name,value)=>{
+  for(let i=scopes.length-1;i>=0;i--)if(scopes[i].has(name)){scopes[i].set(name,fitValue(value,types[i].get(name)));return;}
+  throw Error(`Runtime error: assignment to unknown '${name}'.`);
+ };
+ function ev(n){
+  tick();
+  switch(n.type){
+   case'NumberLiteral':return n.dataType==='float'?Math.fround(Number(n.value)):Number(n.value);
+   case'CharLiteral':return charValue(n.value);
+   case'Identifier':{const v=lookup(n.name);if(v===undefined)throw Error(`Runtime error at line ${n.line}: '${n.name}' is not initialized.`);return v;}
+   case'UnaryExpression':{const v=ev(n.argument);return n.operator==='-'?-v:n.operator==='!'?Number(!v):v;}
+   case'BinaryExpression':{
+    const a=ev(n.left);
+    if(n.operator==='&&')return Number(!!a&&!!ev(n.right));
+    if(n.operator==='||')return Number(!!a||!!ev(n.right));
+    const b=ev(n.right);
+    const v=calculate(n.operator,a,b,n.left.resultType==='float'||n.right.resultType==='float');
+    if(v===null)throw Error(`Runtime error at line ${n.line}: division or modulo by zero.`);
+    return Number(v);
+   }
+   default:throw Error('Unsupported expression.');
+  }
+ }
+ function st(n){
+  if(returned)return;
+  tick();
+  switch(n.type){
+   case'Program':st(n.body);break;
+   case'BlockStatement':
+    scopes.push(new Map());types.push(new Map());
+    for(const x of n.body){st(x);if(returned)break;}
+    if(scopes.length===2)finalVars=[...scopes[1].entries()];
+    scopes.pop();types.pop();
+    break;
+   case'DeclarationGroup':n.declarations.forEach(st);break;
+   case'VariableDeclaration':
+    types.at(-1).set(n.name,n.dataType);
+    scopes.at(-1).set(n.name,n.initializer?fitValue(ev(n.initializer),n.dataType):undefined);
+    break;
+   case'AssignmentStatement':assign(n.name,ev(n.right));break;
+   case'ExpressionStatement':ev(n.expression);break;
+   case'IfStatement':if(ev(n.test))st(n.consequent);else if(n.alternate)st(n.alternate);break;
+   case'WhileStatement':while(ev(n.test)){st(n.body);if(returned)break;}break;
+   case'ReturnStatement':returnValue=fitValue(ev(n.argument),'int');returned=true;break;
+   case'EmptyStatement':break;
+  }
+ }
+ try{
+  st(ast);
+  return{success:true,returned,returnValue,steps,variables:finalVars};
+ }catch(e){
+  errors.push(e.message);
+  return{success:false,errors,steps,variables:finalVars.length?finalVars:scopes.flatMap(s=>[...s.entries()])};
+ }
+}
+
+/* 6b. Execution: optimized TAC interpreter */
+function executeTAC(code,maxSteps=100000){
+ const vars=new Map(),labels=new Map();
+ code.forEach((x,i)=>{if(x.op==='label')labels.set(x.l,i);});
+ let pc=0,steps=0;
+ const jump=l=>{if(!labels.has(l))throw Error(`Unknown label ${l}.`);return labels.get(l);};
+ const read=x=>{
+  if(x===null||x===undefined)return 0;
+  if(isNum(x))return Number(x);
+  if(!vars.has(x))throw Error(`TAC value '${x}' is undefined.`);
+  return vars.get(x);
+ };
+ try{
+  while(pc<code.length){
+   if(++steps>maxSteps)throw Error('TAC step limit exceeded (possible infinite loop).');
+   const i=code[pc];
+   if(i.op==='label'){pc++;continue;}
+   if(i.op==='goto'){pc=jump(i.l);continue;}
+   if(i.op==='ifFalse'){pc=read(i.a)?pc+1:jump(i.l);continue;}
+   if(i.op==='return')return{success:true,returned:true,returnValue:i.a===null?null:fitValue(read(i.a),'int'),steps,variables:[...vars.entries()]};
+   if(i.op==='='){let v=read(i.a);if(i.to)v=fitValue(v,i.to);vars.set(i.r,v);pc++;continue;}
+   if(i.op.startsWith('u')){const a=read(i.a);vars.set(i.r,i.op==='u-'?-a:i.op==='u!'?Number(!a):a);pc++;continue;}
+   const v=calculate(i.op,read(i.a),read(i.b),!!i.fl);
+   if(v===null)throw Error(`Runtime error: division or modulo by zero (${i.op}).`);
+   vars.set(i.r,Number(v));pc++;
+  }
+  return{success:true,returned:false,returnValue:null,steps,variables:[...vars.entries()]};
+ }catch(e){
+  return{success:false,errors:[e.message],steps,variables:[...vars.entries()]};
+ }
+}
+
+// Both interpreters must agree. A step-limit stop means the programs were not fully compared.
+const runKind=x=>{const m=(x.errors||[]).join(' ');if(m.includes('step limit'))return'step-limit';if(m.includes('division'))return'arithmetic';if(m.includes('not initialized')||m.includes('undefined'))return'uninitialized';return'other';};
+function compareRuns(a,b){
+ if((!a.success&&runKind(a)==='step-limit')||(!b.success&&runKind(b)==='step-limit'))return'inconclusive';
+ if(a.success&&b.success)return a.returned===b.returned&&a.returnValue===b.returnValue?'match':'mismatch';
+ if(!a.success&&!b.success&&runKind(a)===runKind(b))return'match';
+ return'mismatch';
+}
+
+/* The whole pipeline, used by the UI and by the self-tests. */
+function pipeline(src){
+ const lx=lex(src);
+ if(lx.errors.length)return{stage:'lexical',tokens:lx.tokens,errors:lx.errors};
+ let ast;
+ try{ast=parse(lx.tokens);}
+ catch(e){if(!(e instanceof CompileError))throw e;return{stage:'syntax',tokens:lx.tokens,errors:[e]};}
+ const sem=analyze(ast);
+ if(sem.errors.length)return{stage:'semantic',tokens:lx.tokens,ast,semantic:sem,errors:sem.errors};
+ const pruneLogs=pruneUnreachable(ast);
+ const tac=generateTAC(ast);
+ const optimized=optimize(tac);
+ const execution=execute(ast);
+ const tacExecution=executeTAC(optimized.code);
+ return{
+  stage:'ok',tokens:lx.tokens,ast,semantic:sem,tac,optimized,
+  target:targetCode(optimized.code),execution,tacExecution,
+  parity:compareRuns(execution,tacExecution),pruneLogs,errors:[],warnings:sem.warnings
+ };
+}
+
+/* UI */
+function renderIssues(errors,warnings){
+ const all=[...errors.map(e=>({e,kind:'error'})),...warnings.map(e=>({e,kind:'warning'}))];
+ if(!all.length)return'<p class="success">No semantic or compilation issues found.</p>';
+ return all.map(({e,kind})=>`<div class="issue ${kind==='warning'?'warning':''}"><strong>${esc(e.type)}</strong> · Line ${e.line}, column ${e.column}<br>${esc(e.message)}</div>`).join('');
+}
+function table(headers,rows){
+ return`<table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+const metric=(label,value)=>`<div class="metric"><span class="muted">${label}</span><strong>${value}</strong></div>`;
+function execText(x){
+ if(!x.success)return x.errors.join('\n')+'\nSteps: '+x.steps;
+ return `Execution ${x.returned?'returned':'finished without a return'}.\nReturn value: ${x.returnValue===null?'(none)':x.returnValue}\nSteps: ${x.steps}\nFinal variables:\n${x.variables.map(([k,v])=>`  ${k} = ${v}`).join('\n')||'  (none)'}`;
+}
+
+function compile(){
+ theory.edited=false;theory.input=deriveExprInput($('source').value);
+ const st=$('status');
+ try{
+  const r=pipeline($('source').value);
+  result=r;
+  if(r.stage==='lexical'){st.className='status bad';st.textContent=`Compilation stopped: ${r.errors.length} lexical error(s).`;}
+  else if(r.stage==='syntax'){st.className='status bad';st.textContent='Compilation stopped: syntax error.';}
+  else if(r.stage==='semantic'){st.className='status bad';st.textContent=`Compilation stopped: ${r.errors.length} semantic/type error(s), ${r.semantic.warnings.length} warning(s).`;}
+  else{
+   const w=r.warnings.length;
+   st.className=r.parity==='mismatch'?'status bad':(w||r.parity==='inconclusive')?'status warn':'status good';
+   st.textContent=`Compilation completed · ${r.tokens.length-1} tokens · ${r.tac.length} TAC instructions · ${r.optimized.code.length} optimized instructions · AST/TAC ${r.parity} · ${w} warning(s).`;
+  }
+ }catch(e){
+  console.error(e);
+  result=null;
+  st.className='status bad';
+  st.textContent='Internal compiler error: '+e.message;
+ }
+ show();
+}
+
+function show(){
+ const out=$('output');
+ if(THEORY_TABS.includes(currentTab)){if(!theory.edited)theory.input=deriveExprInput($('source').value);out.innerHTML=renderTheory(currentTab);return;}
+ if(!result){out.innerHTML='<div class="empty">Compile source code to see results.</div>';return;}
+ const r=result;
+ const need={ast:'ast',semantic:'semantic',tac:'tac',optimized:'optimized',target:'target',execution:'execution'};
+ if(need[currentTab]&&!r[need[currentTab]]){out.innerHTML='<div class="empty">This phase did not run because compilation stopped earlier. See the Overview tab for the errors.</div>';return;}
+
+ if(currentTab==='overview'){
+  if(r.stage!=='ok'){out.innerHTML='<h2>Compilation diagnostics</h2>'+renderIssues(r.errors,r.semantic?r.semantic.warnings:[]);return;}
+  out.innerHTML='<h2>Compilation overview</h2>'+
+   '<div class="grid2">'+metric('Tokens',r.tokens.length-1)+metric('Symbols',r.semantic.symbols.length)+metric('TAC instructions',r.tac.length)+metric('Optimized instructions',r.optimized.code.length)+'</div>'+
+   '<h3>Diagnostics</h3>'+renderIssues([],r.warnings)+
+   '<h3>Compiler pipeline</h3><ol>'+
+   `<li>Lexical analysis: ${r.tokens.length-1} tokens generated.</li>`+
+   '<li>Syntax analysis: AST generated.</li>'+
+   `<li>Semantic analysis: ${r.semantic.symbols.length} symbols recorded.</li>`+
+   `<li>Intermediate code: ${r.tac.length} TAC instructions.</li>`+
+   `<li>Optimization: ${r.optimized.logs.length+r.pruneLogs.length} messages.</li>`+
+   '<li>Target generation: pseudo-assembly generated.</li>'+
+   `<li>Execution: AST and TAC interpreters ${r.parity}.</li></ol>`;
+ }
+ else if(currentTab==='tokens'){
+  out.innerHTML='<h2>Lexical analysis · Token stream</h2>'+table(['Line','Column','Token type','Lexeme'],r.tokens.filter(t=>t.kind!=='EOF').map(t=>[t.line,t.column,`<span class="pill">${esc(t.kind)}</span>`,`<code>${esc(t.value)}</code>`]));
+ }
+ else if(currentTab==='ast'){
+  out.innerHTML='<h2>Syntax analysis · Abstract Syntax Tree</h2><p class="muted">Each node represents a grammar construct or expression. Parent nodes contain their child nodes.</p><div class="tree">'+renderTree(r.ast)+'</div>';
+ }
+ else if(currentTab==='semantic'){
+  const rows=r.semantic.symbols.map(s=>[esc(s.name),esc(s.tacName),esc(s.dataType),s.scope,`Line ${s.line}`,s.initialized?'<span class="success">Yes</span>':'<span class="warning">Not on every path</span>']);
+  out.innerHTML='<h2>Semantic analysis · Symbol table</h2>'+
+   table(['Variable','TAC name','Data type','Scope depth','Declaration','Initialized at end'],rows)+
+   '<h3>Diagnostics</h3>'+renderIssues(r.semantic.errors,r.semantic.warnings)+
+   '<p class="hint">Scope depth increases inside nested blocks. A shadowing declaration gets its own TAC name (x.1, x.2 and so on). Initialization tracking is conservative across branches and loops.</p>';
+ }
+ else if(currentTab==='tac'){
+  out.innerHTML='<h2>Intermediate representation · Three-Address Code</h2><p class="muted">Each instruction performs one operation, stores a result, or changes control flow.</p><pre>'+esc(r.tac.map((i,n)=>String(n+1).padStart(3,' ')+'  '+formatTAC(i)).join('\n'))+'</pre>';
+ }
+ else if(currentTab==='optimized'){
+  const all=[...r.pruneLogs,...r.optimized.logs];
+  out.innerHTML='<h2>Optimized intermediate code</h2>'+
+   '<div class="grid2">'+metric('Before',r.tac.length)+metric('After',r.optimized.code.length)+'</div>'+
+   '<h3>Optimized TAC</h3><pre>'+esc(r.optimized.code.map((i,n)=>String(n+1).padStart(3,' ')+'  '+formatTAC(i)).join('\n'))+'</pre>'+
+   '<h3>Optimization log</h3>'+(all.length?all.map(x=>`<div class="change">• ${esc(x)}</div>`).join(''):'<p class="muted">No optimization was necessary for this program.</p>')+
+   '<p class="hint">Constant propagation and folding stop at labels, jumps, branches and returns. Common-subexpression reuse is invalidated whenever an operand is reassigned. Unused temporaries are removed; source variables are kept.</p>';
+ }
+ else if(currentTab==='target'){
+  out.innerHTML='<h2>Target code · Educational pseudo-assembly</h2><p class="warning">This is illustrative pseudo-assembly. It is not tied to a real processor instruction set and cannot be assembled directly.</p><pre>'+esc(r.target)+'</pre>';
+ }
+ else if(currentTab==='execution'){
+  const lab={match:['good','AST and optimized-TAC results match.'],mismatch:['bad','AST and optimized-TAC results DIFFER. This indicates a compiler bug.'],inconclusive:['warn','Inconclusive: a step limit was reached, so the two runs cannot be compared.']}[r.parity];
+  out.innerHTML='<h2>Execution simulation</h2><p class="muted">The AST interpreter and the optimized-TAC interpreter run independently; their results are compared.</p>'+
+   `<p class="status ${lab[0]}">${lab[1]} TAC return: ${esc(r.tacExecution.returnValue)}</p>`+
+   `<div class="runout">${esc(execText(r.execution))}</div>`;
+ }
+}
+
+/* ===== Compiler theory tabs: DFA lexer, FIRST/FOLLOW, LL(1), LR(0), SLR(1), operator precedence ===== */
+const THEORY_TABS=['dfa','firstfollow','ll1','lr0','slr','opprec'];
+const GRAMMARS={
+ 'Expression (SLR / LR)':`E -> E + T | E - T | T
+T -> T * F | T / F | F
+F -> ( E ) | id | num`,
+ 'Expression (LL(1) form)':`E -> T E'
+E' -> + T E' | - T E' | eps
+T -> F T'
+T' -> * F T' | / F T' | eps
+F -> ( E ) | id | num`,
+ 'Assignment statement':`S -> id = E
+E -> E + T | T
+T -> T * F | F
+F -> ( E ) | id`
+};
+let theory={preset:'Expression (SLR / LR)',grammar:GRAMMARS['Expression (SLR / LR)'],input:'id + id * id'};
+const EPS='eps';
+const prodStr=p=>`${p.lhs} → ${p.rhs.length?p.rhs.join(' '):'eps'}`;
+const setStr=s=>'{'+[...s].join(', ')+'}';
+
+// Grammar reader: "A -> x y | z", one production per line. Symbols are space-separated; eps is the empty string.
+function parseGrammar(text){
+ const prods=[],nts=new Set();
+ const lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
+ if(!lines.length)throw new Error('Enter at least one production.');
+ for(const line of lines){
+  const parts=line.split('->');
+  if(parts.length!==2)throw new Error(`Each production needs exactly one "->": "${line}"`);
+  const lhs=parts[0].trim();
+  if(!/^[A-Za-z_][\w']*$/.test(lhs))throw new Error(`Invalid left-hand side in "${line}"`);
+  nts.add(lhs);
+  for(const alt of parts[1].split('|')){
+   const syms=alt.trim().split(/\s+/).filter(Boolean).filter(x=>x!==EPS&&x!=='ε');
+   prods.push({lhs,rhs:syms});
+  }
+ }
+ const start=prods[0].lhs;
+ const terms=new Set();
+ for(const p of prods)for(const x of p.rhs)if(!nts.has(x)){if(/^[A-Z]/.test(x))throw new Error(`"${x}" is used but has no production. Add one, or use a lowercase terminal name.`);terms.add(x);}
+ return{prods,nts,terms,start};
+}
+
+// FIRST and FOLLOW by fixed-point iteration.
+function firstOfSeq(first,nts,seq){
+ const out=new Set();
+ for(const x of seq){
+  if(!nts.has(x)){out.add(x);return{set:out,eps:false};}
+  for(const y of first.get(x))if(y!==EPS)out.add(y);
+  if(!first.get(x).has(EPS))return{set:out,eps:false};
+ }
+ return{set:out,eps:true};
+}
+function computeFirst(G){
+ const first=new Map();for(const n of G.nts)first.set(n,new Set());
+ let changed=true;
+ while(changed){
+  changed=false;
+  for(const p of G.prods){
+   const r=firstOfSeq(first,G.nts,p.rhs),f=first.get(p.lhs);
+   for(const x of [...r.set,...(r.eps?[EPS]:[])])if(!f.has(x)){f.add(x);changed=true;}
+  }
+ }
+ return first;
+}
+function computeFollow(G,first){
+ const follow=new Map();for(const n of G.nts)follow.set(n,new Set());
+ follow.get(G.start).add('$');
+ let changed=true;
+ while(changed){
+  changed=false;
+  for(const p of G.prods)for(let i=0;i<p.rhs.length;i++){
+   const B=p.rhs[i];if(!G.nts.has(B))continue;
+   const r=firstOfSeq(first,G.nts,p.rhs.slice(i+1)),f=follow.get(B);
+   for(const x of r.set)if(!f.has(x)){f.add(x);changed=true;}
+   if(r.eps)for(const x of follow.get(p.lhs))if(!f.has(x)){f.add(x);changed=true;}
+  }
+ }
+ return follow;
+}
+
+// LL(1) table: M[A,a] holds the productions that can be chosen. More than one entry is a conflict.
+function buildLL1(G,first,follow){
+ const table=new Map();
+ G.prods.forEach((p,idx)=>{
+  const r=firstOfSeq(first,G.nts,p.rhs);
+  const add=a=>{const k=`${p.lhs}|${a}`;if(!table.has(k))table.set(k,[]);table.get(k).push(idx);};
+  for(const a of r.set)add(a);
+  if(r.eps)for(const b of follow.get(p.lhs))add(b);
+ });
+ const conflicts=[...table].filter(([,v])=>v.length>1).map(([k])=>k.replace('|',', '));
+ return{table,conflicts};
+}
+function traceLL1(G,table,input){
+ const toks=[...input.split(/\s+/).filter(Boolean),'$'];
+ const stack=['$',G.start];let i=0;const rows=[];
+ for(let g=0;g<500;g++){
+  const X=stack[stack.length-1],a=toks[i];
+  const row={stack:stack.join(' '),input:toks.slice(i).join(' ')};
+  if(X==='$'&&a==='$'){row.action='accept';rows.push(row);return{ok:true,rows};}
+  if(!G.nts.has(X)){
+   if(X===a){stack.pop();i++;row.action=`match ${a}`;rows.push(row);continue;}
+   row.action=`error: expected ${X}, found ${a}`;rows.push(row);return{ok:false,rows};
+  }
+  const cell=table.get(`${X}|${a}`);
+  if(!cell){row.action=`error: no entry for [${X}, ${a}]`;rows.push(row);return{ok:false,rows};}
+  if(cell.length>1){row.action='error: table conflict';rows.push(row);return{ok:false,rows};}
+  const p=G.prods[cell[0]];
+  stack.pop();
+  for(let k=p.rhs.length-1;k>=0;k--)stack.push(p.rhs[k]);
+  row.action=`${X} → ${p.rhs.length?p.rhs.join(' '):'eps'}`;rows.push(row);
+ }
+ return{ok:false,rows};
+}
+
+// LR(0) canonical collection. Item = {p: production index, d: dot position}. Production 0 is the augmented S' → S.
+function buildLR(G){
+ const aug=G.start+"'";
+ const P=[{lhs:aug,rhs:[G.start]},...G.prods];
+ const nts=new Set([...G.nts,aug]);
+ const isNT=x=>nts.has(x);
+ const key=it=>`${it.p}.${it.d}`;
+ const closure=items=>{
+  const seen=new Map();const work=[...items];
+  while(work.length){
+   const it=work.pop(),k=key(it);
+   if(seen.has(k))continue;
+   seen.set(k,it);
+   const x=P[it.p].rhs[it.d];
+   if(x!==undefined&&isNT(x))P.forEach((pr,idx)=>{if(pr.lhs===x)work.push({p:idx,d:0});});
+  }
+  return[...seen.values()].sort((a,b)=>a.p-b.p||a.d-b.d);
+ };
+ const goTo=(I,X)=>{const moved=I.filter(it=>P[it.p].rhs[it.d]===X).map(it=>({p:it.p,d:it.d+1}));return moved.length?closure(moved):null;};
+ const stateKey=I=>I.map(key).join(';');
+ const states=[closure([{p:0,d:0}])],index=new Map([[stateKey(states[0]),0]]),edges=[];
+ for(let s=0;s<states.length;s++){
+  const syms=new Set();
+  for(const it of states[s]){const x=P[it.p].rhs[it.d];if(x!==undefined)syms.add(x);}
+  for(const X of syms){
+   const J=goTo(states[s],X);if(!J)continue;
+   const k=stateKey(J);
+   if(!index.has(k)){index.set(k,states.length);states.push(J);}
+   edges.push({from:s,sym:X,to:index.get(k)});
+  }
+ }
+ return{P,states,edges,aug,isNT};
+}
+// SLR(1) table: reduce on FOLLOW(A). Conflicts mean the grammar is not SLR(1).
+function buildSLR(G,lr,follow){
+ const {P,states,edges,aug}=lr;
+ const action=new Map(),gotoT=new Map(),conflicts=[];
+ const put=(s,a,act)=>{const k=`${s}|${a}`,old=action.get(k);if(old===undefined)action.set(k,act);else if(old!==act)conflicts.push(`State I${s}, on '${a}': ${old} vs ${act}`);};
+ for(const e of edges){if(lr.isNT(e.sym))gotoT.set(`${e.from}|${e.sym}`,e.to);else put(e.from,e.sym,'s'+e.to);}
+ states.forEach((I,s)=>{for(const it of I){
+  if(it.d!==P[it.p].rhs.length)continue;
+  if(P[it.p].lhs===aug)put(s,'$','acc');
+  else for(const a of follow.get(P[it.p].lhs))put(s,a,'r'+it.p);
+ }});
+ return{action,goto:gotoT,conflicts};
+}
+function traceSLR(lr,slr,input){
+ const P=lr.P;const toks=[...input.split(/\s+/).filter(Boolean),'$'];
+ const st=[0],sy=[];let i=0;const rows=[];
+ for(let g=0;g<1000;g++){
+  const s=st[st.length-1],a=toks[i];
+  const parts=[String(st[0])];sy.forEach((x,k)=>parts.push(x,String(st[k+1])));
+  const row={stack:parts.join(' '),input:toks.slice(i).join(' ')};
+  const act=slr.action.get(`${s}|${a}`);
+  if(act===undefined){row.action=`error: no action for '${a}' in state ${s}`;rows.push(row);return{ok:false,rows};}
+  if(act==='acc'){row.action='accept';rows.push(row);return{ok:true,rows};}
+  if(act[0]==='s'){const t=+act.slice(1);row.action=`shift ${a}, go to state ${t}`;rows.push(row);sy.push(a);st.push(t);i++;continue;}
+  const p=+act.slice(1),prod=P[p];
+  for(let k=0;k<prod.rhs.length;k++){st.pop();sy.pop();}
+  const t=slr.goto.get(`${st[st.length-1]}|${prod.lhs}`);
+  if(t===undefined){row.action='error: missing GOTO entry';rows.push(row);return{ok:false,rows};}
+  row.action=`reduce by ${prodStr(prod)}, goto state ${t}`;rows.push(row);
+  sy.push(prod.lhs);st.push(t);
+ }
+ return{ok:false,rows};
+}
+
+// Operator-precedence relations for the grammar E → E + E | E * E | ( E ) | id. Rows: terminal on stack. Columns: next input.
+const OP_BASE={
+ 'id':{'+':'>','*':'>',')':'>','$':'>'},
+ '+':{'id':'<','+':'>','*':'<','(':'<',')':'>','$':'>'},
+ '*':{'id':'<','+':'>','*':'>','(':'<',')':'>','$':'>'},
+ '(':{'id':'<','+':'<','*':'<','(':'<',')':'='},
+ ')':{'+':'>','*':'>',')':'>','$':'>'},
+ '$':{'id':'<','+':'<','*':'<','(':'<','$':'acc'}
+};
+// '-' shares the priority of '+', and '/' shares the priority of '*'.
+const opCanon=t=>t==='-'?'+':t==='/'?'*':t;
+const opRel=(a,b)=>(OP_BASE[opCanon(a)]||{})[opCanon(b)];
+function traceOP(input){
+ const toks=[...input.split(/\s+/).filter(Boolean),'$'];
+ const norm=t=>(/^[A-Za-z_]\w*$/.test(t)||/^\d/.test(t)||t==='num')?'id':t;
+ const st=['$'];let i=0;const rows=[];
+ for(let g=0;g<500;g++){
+  const orig=toks[i],b=norm(orig);
+  const top=[...st].reverse().find(x=>x!=='E');
+  const row={stack:st.join(' '),input:toks.slice(i).join(' ')};
+  const rel=opRel(top,b);
+  if(rel===undefined){row.action=`error: no relation between '${top}' and '${orig}'`;rows.push(row);return{ok:false,rows};}
+  if(rel==='acc'){row.action='accept';rows.push(row);return{ok:true,rows};}
+  if(rel==='<'||rel==='='){row.action=`shift '${orig}' (relation ${rel})`;rows.push(row);st.push(b);i++;continue;}
+  // Relation '>': the handle lies between the '<' marker and the top of the stack.
+  const termIdx=[];st.forEach((x,j)=>{if(x!=='E')termIdx.push(j);});
+  let start=-1;
+  for(let q=termIdx.length-1;q>0;q--){
+   if(opRel(st[termIdx[q-1]],st[termIdx[q]])==='<'){start=termIdx[q-1]+1;break;}
+  }
+  if(start<0){row.action="error: no '<' marker for reduction";rows.push(row);return{ok:false,rows};}
+  const handle=st.slice(start).join(' ');
+  if(!['id','E + E','E - E','E * E','E / E','( E )'].includes(handle)){row.action=`error: '${handle}' is not a handle`;rows.push(row);return{ok:false,rows};}
+  row.action=`reduce ${handle} → E`;rows.push(row);
+  st.splice(start);st.push('E');
+ }
+ return{ok:false,rows};
+}
+
+// Lexer as a DFA. Classes: letter, digit, dot, op (single-character operators and punctuation), other.
+const DFA_CLASSES=['letter','exp','digit','dot','sign','eqop','amp','bar','op','quote','bslash','other'];
+const cls=c=>{if(c==='e'||c==='E')return'exp';if(/[A-Za-z_]/.test(c))return'letter';if(/[0-9]/.test(c))return'digit';if(c==='.')return'dot';if(c==='+'||c==='-')return'sign';if('=<>!'.includes(c))return'eqop';if(c==='&')return'amp';if(c==='|')return'bar';if('*/()%;,{}'.includes(c))return'op';if(c==="'")return'quote';if(c==='\\')return'bslash';return'other';};
+const CHAR_BODY={letter:14,exp:14,digit:14,dot:14,sign:14,eqop:14,amp:14,bar:14,op:14,other:14};
+const DFA_T={
+ 0:{letter:1,exp:1,digit:2,dot:12,sign:5,op:5,eqop:6,amp:7,bar:8,quote:13},
+ 1:{letter:1,exp:1,digit:1},
+ 2:{digit:2,dot:3,exp:9},
+ 3:{digit:4,exp:9},
+ 4:{digit:4,exp:9},
+ 5:{},6:{eqop:5},7:{amp:5},8:{bar:5},
+ 9:{digit:11,sign:10},
+ 10:{digit:11},
+ 11:{digit:11},
+ 12:{digit:4},
+ 13:{...CHAR_BODY,bslash:15},
+ 14:{quote:16},
+ 15:{...CHAR_BODY,bslash:14,quote:14},
+ 16:{}
+};
+const DFA_ACC={1:'identifier',2:'number',3:'number',4:'number',5:'operator',6:'operator',11:'number',16:'char'};
+const DFA_NAMES=['start','identifier','integer','integer + dot','fraction','operator','= < > !','& (partial)','| (partial)','after e','after e+/-','exponent digits','leading dot','char: open','char: body','char: after \\','char literal'];
+function traceDFA(src){
+ const out=[];let i=0;
+ while(i<src.length){
+  if(/\s/.test(src[i])){i++;continue;}
+  let s=0,j=i;const path=[0];let best=null;
+  while(j<src.length){
+   const nx=(DFA_T[s]||{})[cls(src[j])];
+   if(nx===undefined)break;
+   s=nx;j++;path.push(s);
+   if(DFA_ACC[s])best={end:j,type:DFA_ACC[s],path:path.slice()};
+  }
+  if(!best){out.push({lexeme:src[i],type:'error',path:'0'});i++;continue;}
+  out.push({lexeme:src.slice(i,best.end),type:best.type,path:best.path.join(' → ')});
+  i=best.end;
+ }
+ return out;
+}
+
+/* Pick the longest expression on the right-hand side of an assignment or initializer that uses only operators and operands the expression grammars accept. */
+function deriveExprInput(src){
+ const clean=src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ');
+ const tokRe=/[A-Za-z_]\w*|\d+(?:\.\d+)?|[-+*/()]/g;
+ const re=/(?:\b(?:int|float|char)\s+)?[A-Za-z_]\w*\s*=\s*([^;]+);/g;
+ let best=null,m;
+ while((m=re.exec(clean))){
+  const rhs=m[1].trim();
+  if(rhs.replace(/[A-Za-z_]\w*|\d+(?:\.\d+)?|[-+*/()]|\s/g,'')!=='')continue;
+  const raw=rhs.match(tokRe)||[];
+  if(!raw.length)continue;
+  const toks=raw.map(t=>/^\d/.test(t)?'num':/^[A-Za-z_]/.test(t)?'id':t);
+  const unary=toks.some((t,k)=>(t==='-'||t==='+')&&(k===0||['(','+','-','*','/'].includes(toks[k-1])));
+  if(unary)continue;
+  if(!best||toks.length>best.length)best=toks;
+ }
+ return best?best.join(' '):'id';
+}
+
+/* ----- Theory views ----- */
+function theoryControls(withGrammar,withInput=true){
+ const opts=Object.keys(GRAMMARS).map(k=>`<option value="${esc(k)}"${k===theory.preset?' selected':''}>${esc(k)}</option>`).join('');
+ const grammarPart=withGrammar?`<label>Grammar preset<select id="gPreset">${opts}</select></label><label class="wide">Productions (one per line; | for alternatives; eps for empty; use id and num for operands; Ctrl+Enter applies)<textarea id="gText" spellcheck="false">${esc(theory.grammar)}</textarea></label>`:'';
+ const inputPart=withInput?`<label>Input (taken from the program in the editor; edit it and press Analyze)<input id="tInput" value="${esc(theory.input)}" spellcheck="false"></label>`:'';
+ return '<div class="theory-controls">'+grammarPart+inputPart+'<button id="theoryRun" class="primary" type="button">Analyze</button></div>';
+}
+function dfaView(){
+ const headers={letter:'letter',exp:'e / E',digit:'digit',dot:'dot',sign:'+ / -',eqop:'= < > !',amp:'&',bar:'|',op:'op',quote:"'",bslash:'\\',other:'other'};
+ const rows=DFA_NAMES.map((name,s)=>[`${s} (${name})`,...DFA_CLASSES.map(c=>DFA_T[s][c]!==undefined?String(DFA_T[s][c]):'–'),DFA_ACC[s]||'–']);
+ const src=$('source').value.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,' ');
+ const toks=traceDFA(src).map(t=>[`<code>${esc(t.lexeme)}</code>`,`<span class="pill">${esc(t.type)}</span>`,esc(t.path)]);
+ return '<h2>Lexer as a deterministic finite automaton</h2><p class="muted">This DFA scans the program in the editor, so it changes when you switch samples. Each character belongs to a class; maximal munch keeps the longest accepted prefix. Comments are removed first. Numbers follow the lexer: 1., .5, 1e-3 and 1.5E+2 are each one token.</p>'+
+  '<h3>Transition table</h3>'+table(['State',...DFA_CLASSES.map(c=>headers[c]),'Accepts'],rows)+
+  '<h3>Tokens in the program</h3>'+table(['Lexeme','Token','DFA states visited'],toks);
+}
+function firstFollowView(){
+ const G=parseGrammar(theory.grammar);const F=computeFirst(G);const FO=computeFollow(G,F);
+ const rows=[...G.nts].map(n=>[`<b>${esc(n)}</b>`,esc(setStr(F.get(n))),esc(setStr(FO.get(n)))]);
+ return '<h2>FIRST and FOLLOW sets</h2><p class="muted">FIRST(X) is the set of terminals that can begin a string derived from X; eps means X can derive the empty string. FOLLOW(A) is the set of terminals that can appear immediately after A. $ marks the end of input.</p>'+
+  theoryControls(true,false)+table(['Nonterminal','FIRST','FOLLOW'],rows);
+}
+function ll1View(){
+ const G=parseGrammar(theory.grammar);const F=computeFirst(G);const FO=computeFollow(G,F);
+ const ll=buildLL1(G,F,FO);
+ const cols=[...G.terms,'$'];
+ const rows=[...G.nts].map(n=>[`<b>${esc(n)}</b>`,...cols.map(a=>{const c=ll.table.get(`${n}|${a}`);return c?esc(c.map(k=>prodStr(G.prods[k])).join(' | ')):'';})]);
+ const tr=traceLL1(G,ll.table,theory.input);
+ const note=ll.conflicts.length?`<div class="issue"><strong>Not LL(1)</strong><br>Conflicting entries: ${ll.conflicts.map(esc).join(', ')}</div>`:'<p class="success">No conflicts: the grammar is LL(1).</p>';
+ return '<h2>LL(1) predictive parsing table</h2><p class="muted">M[A, a] lists the production to use when A is on top of the stack and a is the next input token.</p>'+
+  theoryControls(true)+note+table(['Nonterminal',...cols],rows)+
+  `<h3>Parse trace for "${esc(theory.input)}"</h3>`+table(['Stack','Input','Action'],tr.rows.map(r=>[esc(r.stack),esc(r.input),esc(r.action)]))+
+  `<p class="${tr.ok?'success':'error'}">${tr.ok?'Input accepted.':'Input rejected.'}</p>`;
+}
+const itemStr=(P,it)=>{const r=[...P[it.p].rhs];r.splice(it.d,0,'·');return `${P[it.p].lhs} → ${r.join(' ')}`;};
+function lr0View(){
+ const G=parseGrammar(theory.grammar);const lr=buildLR(G);
+ const blocks=lr.states.map((I,s)=>`I${s}:\n`+I.map(it=>'    '+itemStr(lr.P,it)).join('\n'));
+ const edges=lr.edges.map(e=>`I${e.from} --${e.sym}--> I${e.to}`).join('\n');
+ return '<h2>LR(0) item sets</h2><p class="muted">Each state is a closed set of items. The dot (·) marks how much of a production has been seen. S\' is the augmented start symbol.</p>'+
+  theoryControls(true,false)+`<h3>States</h3><pre>${esc(blocks.join('\n\n'))}</pre><h3>GOTO transitions</h3><pre>${esc(edges)}</pre>`;
+}
+function slrView(){
+ const G=parseGrammar(theory.grammar);const lr=buildLR(G);const F=computeFirst(G);const FO=computeFollow(G,F);
+ const slr=buildSLR(G,lr,FO);
+ const terms=[...G.terms,'$'],nts=[...G.nts];
+ const rows=lr.states.map((_,s)=>[`I${s}`,...terms.map(a=>esc(slr.action.get(`${s}|${a}`)||'')),...nts.map(n=>{const v=slr.goto.get(`${s}|${n}`);return v!==undefined?String(v):'';})]);
+ const legend=lr.P.slice(1).map((p,k)=>`r${k+1}: ${prodStr(p)}`).join('\n');
+ const tr=traceSLR(lr,slr,theory.input);
+ const note=slr.conflicts.length?`<div class="issue"><strong>Not SLR(1)</strong><br>${slr.conflicts.map(esc).join('<br>')}</div>`:'<p class="success">No conflicts: the grammar is SLR(1).</p>';
+ return '<h2>SLR(1) parsing table</h2><p class="muted">sN = shift and go to state N; rN = reduce by production N; acc = accept. Reduce entries use FOLLOW sets.</p>'+
+  theoryControls(true)+note+table(['State',...terms,...nts],rows)+
+  `<h3>Productions</h3><pre>${esc(legend)}</pre>`+
+  `<h3>Parse trace for "${esc(theory.input)}"</h3>`+table(['Stack','Input','Action'],tr.rows.map(r=>[esc(r.stack),esc(r.input),esc(r.action)]))+
+  `<p class="${tr.ok?'success':'error'}">${tr.ok?'Input accepted.':'Input rejected.'}</p>`;
+}
+function opprecView(){
+ const cols=['id','+','-','*','/','(',')','$'];
+ const rows=cols.map(r=>[`<b>${esc(r)}</b>`,...cols.map(c=>{const v=opRel(r,c);return v?esc(v==='acc'?'accept':v):'';})]);
+ const tr=traceOP(theory.input);
+ return '<h2>Operator-precedence parsing</h2><p class="muted">Grammar: E → E + E | E - E | E * E | E / E | ( E ) | id. Relations: &lt; yields to, = same handle, &gt; takes (reduce). Rows are the terminal on top of the stack, columns the next input token. num is read as id.</p>'+
+  theoryControls(false,true)+table(['Top \\ Input',...cols],rows)+
+  `<h3>Parse trace for "${esc(theory.input)}"</h3>`+table(['Stack','Input','Action'],tr.rows.map(r=>[esc(r.stack),esc(r.input),esc(r.action)]))+
+  `<p class="${tr.ok?'success':'error'}">${tr.ok?'Input accepted.':'Input rejected.'}</p>`;
+}
+function renderTheory(tab){
+ try{
+  if(tab==='ll1'&&!theory.llVisited){theory.llVisited=true;if(theory.preset==='Expression (SLR / LR)'){theory.preset='Expression (LL(1) form)';theory.grammar=GRAMMARS[theory.preset];}}
+  if(tab==='dfa')return dfaView();
+  if(tab==='opprec')return opprecView();
+  if(tab==='firstfollow')return firstFollowView();
+  if(tab==='ll1')return ll1View();
+  if(tab==='lr0')return lr0View();
+  if(tab==='slr')return slrView();
+ }catch(e){
+  return theoryControls(tab!=='dfa'&&tab!=='opprec')+`<div class="issue"><strong>Grammar or input error</strong><br>${esc(e.message)}<br>Fix the productions above (or the input) and press Analyze.</div>`;
+ }
+ return '';
+}
+function readTheory(){const g=$('gText'),t=$('tInput');if(g)theory.grammar=g.value;if(t&&t.value!==theory.input){theory.input=t.value;theory.edited=true;}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='theoryRun'){readTheory();show();}});
+document.addEventListener('keydown',e=>{if(e.target&&(e.target.id==='tInput'||e.target.id==='gText')&&(e.key==='Enter'||(e.ctrlKey&&e.key==='Enter'))){if(e.target.id==='gText'&&e.key==='Enter'&&!e.ctrlKey)return;e.preventDefault();readTheory();show();}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='gPreset'){readTheory();theory.preset=e.target.value;theory.grammar=GRAMMARS[e.target.value];show();}});
+
+/* Self-tests use the same pipeline as the UI. */
+function runSelfTests(){
+ const cases=[];
+ const check=(name,fn)=>{try{cases.push({name,ok:!!fn()});}catch(e){cases.push({name,ok:false,error:e.message});}};
+ const hasErr=(r,text)=>(r.errors||[]).some(e=>e.message.includes(text));
+ check('Reject floating-point modulo',()=>{const r=pipeline('int main(){float x=2.5;int z=x%2;return 0;}');return r.stage==='semantic'&&hasErr(r,'Modulo');});
+ check('Reject a function other than main',()=>pipeline('int start(){return 0;}').stage==='syntax');
+ check('Catch a missing return path',()=>{const r=pipeline('int main(){int x=1;if(x)return 1;}');return r.stage==='semantic'&&r.errors.some(e=>e.type==='Control-flow error');});
+ check('Prune statements after both branches return',()=>{const r=pipeline('int main(){if(1)return 1;else return 2;int x=3;}');return r.stage==='ok'&&r.pruneLogs.length===1&&r.ast.body.body.length===1;});
+ check('CSE stays correct after reassignment',()=>{const r=pipeline('int main(){int a=5;int b=10;int x=a+b;a=20;int y=a+b;return y;}');return r.stage==='ok'&&r.execution.returnValue===30&&r.tacExecution.returnValue===30&&r.parity==='match';});
+ check('Short-circuit operators skip the right operand',()=>{const r=pipeline('int main(){int x=0;return 0&&(1/x);}');return r.stage==='ok'&&r.execution.returnValue===0&&r.parity==='match';});
+ check('Assignment in both branches initializes a variable',()=>{const r=pipeline('int main(){int x;if(1)x=3;else x=4;return x;}');return r.stage==='ok'&&r.execution.returnValue===3&&r.tacExecution.returnValue===3;});
+ check('Shadowed variables keep separate values',()=>{const r=pipeline('int main(){int x=2;{int x=7;x=x+1;}return x;}');return r.stage==='ok'&&r.execution.returnValue===2&&r.parity==='match';});
+ check('User variable named t1 does not clash with temporaries',()=>{const r=pipeline('int main(){int t1=5;int y=t1+1;return y;}');return r.stage==='ok'&&r.execution.returnValue===6&&r.parity==='match';});
+ check('Valid example: AST and TAC agree',()=>{const r=pipeline(SAMPLES.Shopping);return r.stage==='ok'&&r.parity==='match';});
+ check('Signed char conversion and newline escape',()=>{const r=pipeline("int main(){char c=255;char n='\\n';return c+n;}");return r.stage==='ok'&&r.execution.returnValue===9&&r.parity==='match';});
+ check('Float return value converts to int',()=>{const r=pipeline('int main(){return 1.9;}');return r.stage==='ok'&&r.execution.returnValue===1&&r.parity==='match';});
+ check('Non-ASCII char literal uses signed-char representation',()=>{const r=pipeline("int main(){char c='é';return c;}");return r.stage==='ok'&&r.execution.returnValue===-23&&r.parity==='match';});
+ check('Float addition is rounded to binary32',()=>Number(calculate('+','0.1','0.2',true))===Math.fround(Math.fround(0.1)+Math.fround(0.2)));
+ check('Reject an unsupported character escape',()=>pipeline("int main(){char c='\\q';return 0;}").stage==='lexical');
+ check('Reject an empty character literal',()=>pipeline("int main(){char c='';return 0;}").stage==='lexical');
+ check('A semicolon inside a char literal is not punctuation',()=>{const r=pipeline("int main(){char c=';';return c;}");return r.stage==='ok'&&r.execution.returnValue===59;});
+ check('int arithmetic wraps at 32 bits',()=>{const r=pipeline('int main(){int x=2147483647;x=x+1;return x;}');return r.stage==='ok'&&r.execution.returnValue===-2147483648&&r.parity==='match';});
+ check('Very small float constants fold and compare correctly',()=>{const r=pipeline('int main(){float f=0.0001*0.001;int r=0;if(f>0.0)r=1;return r;}');return r.stage==='ok'&&r.execution.returnValue===1&&r.parity==='match';});
+ check('while (2 > 1) is treated as a loop that never ends normally',()=>{const r=pipeline('int main(){int i=0;while(2>1){i=i+1;if(i>3)return i;}return 0;}');return r.stage==='ok'&&r.execution.returnValue===4&&r.parity==='match';});
+ check('Division by zero fails identically in AST and TAC',()=>{const r=pipeline('int main(){int z=0;return 5/z;}');return r.stage==='ok'&&!r.execution.success&&r.parity==='match';});
+ check('Infinite loops are reported as inconclusive, not as a mismatch',()=>{const r=pipeline('int main(){int i=0;while(1){i=i+1;}return 0;}');return r.stage==='ok'&&r.parity==='inconclusive';});
+ const varOf=(r,name)=>{const e=r.execution.variables.find(([k])=>k===name);return e?e[1]:undefined;};
+ check('Top-level statements form an implicit main',()=>{const r=pipeline(SAMPLES.Shopping);return r.stage==='ok'&&r.parity==='match'&&r.execution.returnValue===0&&varOf(r,'category')===1;});
+ check('Arithmetic sample computes expected values',()=>{const r=pipeline(SAMPLES.Arithmetic);return r.stage==='ok'&&varOf(r,'sum')===17&&varOf(r,'quot')===2&&varOf(r,'rem')===2&&varOf(r,'neg')===-2&&r.parity==='match';});
+ check('Parentheses sample computes expected values',()=>{const r=pipeline(SAMPLES.Parentheses);return r.stage==='ok'&&varOf(r,'result')===7&&varOf(r,'check')===1&&r.parity==='match';});
+ check('While sample sums squares 1 to 5',()=>{const r=pipeline(SAMPLES.While);return r.stage==='ok'&&varOf(r,'total')===55&&r.parity==='match';});
+ check('Calculator sample takes the correct else-if branch',()=>{const r=pipeline(SAMPLES.Calculator);return r.stage==='ok'&&varOf(r,'result')===48&&r.parity==='match';});
+ check('Student sample sets passed when all conditions hold',()=>{const r=pipeline(SAMPLES.Student);return r.stage==='ok'&&varOf(r,'average')===77&&varOf(r,'passed')===1&&r.parity==='match';});
+ check('Target code uses MOV, ALU ops, CMP and jumps only',()=>{const r=pipeline(SAMPLES.Shopping);return r.stage==='ok'&&r.target.includes('MOV')&&!r.target.includes('LOAD')&&!r.target.includes('STORE');});
+ check('Undeclared assignment at top level is a semantic error',()=>{const r=pipeline('x = 1;');return r.stage==='semantic'&&hasErr(r,'undeclared');});
+ const G1=parseGrammar(GRAMMARS['Expression (SLR / LR)']);
+ const G2=parseGrammar(GRAMMARS['Expression (LL(1) form)']);
+ check('FIRST(E) of the expression grammar is {(, id, num}',()=>{const F=computeFirst(G1);return F.get('E').size===3&&['(','id','num'].every(x=>F.get('E').has(x));});
+ check('FOLLOW(E) contains + - ) and $',()=>{const FO=computeFollow(G1,computeFirst(G1));return ['+','-',')','$'].every(x=>FO.get('E').has(x));});
+ check('LL(1) form of the expression grammar has no conflicts',()=>{const F=computeFirst(G2);return buildLL1(G2,F,computeFollow(G2,F)).conflicts.length===0;});
+ check('LL(1) parser accepts id + id * id',()=>{const F=computeFirst(G2);const ll=buildLL1(G2,F,computeFollow(G2,F));return traceLL1(G2,ll.table,'id + id * id').ok;});
+ check('Left-recursive grammar has LL(1) conflicts',()=>{const F=computeFirst(G1);return buildLL1(G1,F,computeFollow(G1,F)).conflicts.length>0;});
+ check('SLR(1) table has no conflicts and accepts id + id * id',()=>{const lr=buildLR(G1);const F=computeFirst(G1);const slr=buildSLR(G1,lr,computeFollow(G1,F));return slr.conflicts.length===0&&traceSLR(lr,slr,'id + id * id').ok;});
+ check('Ambiguous grammar E -> E + E | id is not SLR(1)',()=>{const G=parseGrammar('E -> E + E | id');const lr=buildLR(G);const F=computeFirst(G);return buildSLR(G,lr,computeFollow(G,F)).conflicts.length>0;});
+ check('Operator-precedence parser accepts ( id + id ) * id',()=>traceOP('( id + id ) * id').ok);
+ check('Operator-precedence parser rejects two operands in a row',()=>!traceOP('id id').ok);
+ check('DFA reads 3.14 as one number token',()=>{const t=traceDFA('3.14');return t.length===1&&t[0].type==='number'&&t[0].lexeme==='3.14';});
+ check('Input follows Arithmetic sample',()=>deriveExprInput(SAMPLES.Arithmetic)==='id + id');
+ check('Input follows Student sample',()=>deriveExprInput(SAMPLES.Student)==='id + id + id');
+ check('Derived input is accepted by SLR(1) for Shopping',()=>{const G=parseGrammar(GRAMMARS['Expression (SLR / LR)']);const lr=buildLR(G);const F=computeFirst(G);const slr=buildSLR(G,lr,computeFollow(G,F));return traceSLR(lr,slr,deriveExprInput(SAMPLES.Shopping)).ok;});
+ check('Operator-precedence accepts id - ( id * id / num )',()=>traceOP('id - ( id * id / num )').ok);
+ check('DFA reads <= as one token',()=>traceDFA('a<=b').map(t=>t.lexeme).join('|')==='a|<=|b');
+ check('Scientific notation is tokenized and executed',()=>{const r=pipeline('int main(){float x=1e-3;return x>0.0009;}');return r.stage==='ok'&&r.execution.returnValue===1&&r.parity==='match';});
+ check('Leading-dot float literal is accepted',()=>{const r=pipeline('int main(){float x=.5;return x>0.4;}');return r.stage==='ok'&&r.execution.returnValue===1&&r.parity==='match';});
+ check('Trailing-dot float literal is accepted',()=>{const r=pipeline('int main(){float x=1.;return x==1.0;}');return r.stage==='ok'&&r.execution.returnValue===1&&r.parity==='match';});
+ check('Malformed exponent is rejected',()=>pipeline('int main(){float x=1e-;return 0;}').stage==='lexical');
+ check('Constant true branch initializes variable',()=>{const r=pipeline('int main(){int x;if(1)x=5;return x;}');return r.stage==='ok'&&r.execution.returnValue===5&&r.parity==='match';});
+ check('Constant false branch does not initialize variable',()=>{const r=pipeline('int main(){int x;if(0)x=5;return x;}');return r.stage==='semantic'&&hasErr(r,'before it is initialized');});
+ check('Non-constant branch still requires initialization on every path',()=>{const r=pipeline('int main(){int c=1;int x;if(c)x=5;return x;}');return r.stage==='semantic'&&hasErr(r,'before it is initialized');});
+ check('Undeclared variable inside a dead branch is still an error',()=>{const r=pipeline('int main(){if(0){z=1;}return 0;}');return r.stage==='semantic'&&hasErr(r,'undeclared');});
+ check('Constant-true if chooses the then branch for initialization',()=>{const r=pipeline('int main(){int x;if(1)x=2;else x=3;return x;}');return r.stage==='ok'&&r.execution.returnValue===2;});
+ check('DFA reads .5 as one number',()=>{const t=traceDFA('.5');return t.length===1&&t[0].type==='number'&&t[0].lexeme==='.5';});
+ check('DFA reads 1e-3 as one number',()=>{const t=traceDFA('1e-3');return t.length===1&&t[0].type==='number'&&t[0].lexeme==='1e-3';});
+ check('DFA reads 1. as one number',()=>{const t=traceDFA('1.');return t.length===1&&t[0].type==='number';});
+ check("DFA reads 'a' and '\\n' as char literals",()=>{const t=traceDFA("'a' '\\n'");return t.length===2&&t.every(x=>x.type==='char');});
+ check('DFA still reads identifiers that start with e',()=>{const t=traceDFA('easy');return t.length===1&&t[0].type==='identifier';});
+ check('Grammar with an undefined nonterminal is reported',()=>{try{parseGrammar('E -> F + id');return false;}catch(e){return e.message.includes('no production');}});
+ check('LL(1) tab picks the LL(1) grammar by default',()=>{theory.llVisited=false;theory.preset='Expression (SLR / LR)';const h=renderTheory('ll1');return theory.preset==='Expression (LL(1) form)'&&/No conflicts/.test(h);});
+ const setOf=(F,n)=>[...F.get(n)].sort().join(' ');
+ check('SLR expression grammar: FIRST and FOLLOW match the textbook sets',()=>{const F=computeFirst(G1),FO=computeFollow(G1,F);return setOf(F,'E')==='( id num'&&setOf(F,'T')==='( id num'&&setOf(FO,'E')==='$ ) + -'&&setOf(FO,'T')==='$ ) * + - /'&&setOf(FO,'F')==='$ ) * + - /';});
+ check('LL(1) expression grammar: FIRST(E\' ) contains eps and FOLLOW(T) is correct',()=>{const F=computeFirst(G2),FO=computeFollow(G2,F);return setOf(F,"E'")==='+ - eps'&&setOf(FO,"E'")==='$ )'&&setOf(FO,'T')==='$ ) + -'&&setOf(FO,"T'")==='$ ) + -';});
+ check('Assignment grammar: FIRST(S) is {id} and FOLLOW(E) is {$, +, )}',()=>{const G=parseGrammar(GRAMMARS['Assignment statement']);const F=computeFirst(G),FO=computeFollow(G,F);return setOf(F,'S')==='id'&&setOf(FO,'E')==='$ ) +';});
+ check('FIRST/FOLLOW tab shows a different result for a different grammar',()=>{const a=theory.grammar,b=theory.preset;theory.grammar=GRAMMARS['Assignment statement'];const h1=renderTheory('firstfollow');theory.grammar=GRAMMARS['Expression (SLR / LR)'];const h2=renderTheory('firstfollow');theory.grammar=a;theory.preset=b;return h1!==h2;});
+ check('Grammar tabs always show an Analyze button',()=>['firstfollow','ll1','lr0','slr'].every(t=>/id="theoryRun"/.test(renderTheory(t))));
+ const pass=cases.filter(x=>x.ok).length;
+ $('status').className=pass===cases.length?'status good':'status bad';
+ $('status').textContent=`Self-tests: ${pass}/${cases.length} passed.`;
+ $('output').innerHTML=`<h2>Compiler self-tests</h2><p class="muted">Regression checks for language validation, control flow, optimizer safety, character conversion, integer and float behaviour, and interpreter parity.</p>${cases.map(x=>`<div class="issue pass" style="border-left-color:${x.ok?'var(--success)':'var(--error)'}"><strong>${x.ok?'PASS':'FAIL'} · ${esc(x.name)}</strong>${x.error?`<br>${esc(x.error)}`:''}</div>`).join('')}<p class="hint">These tests cover the implemented subset. Passing them does not establish full ISO C conformance.</p>`;
+}
+
+$('tabs').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-tab]');
+ if(!b)return;
+ currentTab=b.dataset.tab;
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+ show();
+});
+$('compileBtn').addEventListener('click',compile);
+$('testBtn').addEventListener('click',runSelfTests);
+$('clearBtn').addEventListener('click',()=>{$('source').value='';$('status').className='status';$('status').textContent='Editor cleared.';result=null;show();});
+$('resetBtn').addEventListener('click',()=>{$('exampleSelect').value='Shopping';$('source').value=SAMPLES.Shopping;compile();});
+$('exampleSelect').addEventListener('change',e=>{$('source').value=SAMPLES[e.target.value];compile();});
+$('source').addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();compile();}});
+$('themeBtn').addEventListener('click',()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';});
+if(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='dark';
+$('source').value=SAMPLES.Shopping;
+compile();
+</script>
+</body>
+</html>
