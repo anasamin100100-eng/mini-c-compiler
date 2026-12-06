@@ -21,7 +21,7 @@
 <textarea id="source" spellcheck="false" aria-label="C source code"></textarea>
 <div class="toolbar"><button class="primary" id="compileBtn" type="button">Compile</button><button id="clearBtn" type="button">Clear</button><span class="hint">Ctrl + Enter to compile</span></div>
 <div class="footer">Supported subset: int main() or top-level statements (an implicit main); int, float and signed 8-bit char variables; blocks; if/else; while; return; assignments; arithmetic, comparison and logical expressions. int arithmetic wraps at 32 bits. Float arithmetic is simulated using IEEE-754 binary32. Arrays, pointers, function parameters/calls, break/continue and standard I/O are not supported. This is not a full ISO C compiler.</div></section>
-<section class="panel"><div id="status" class="status">Ready.</div><nav class="tabs" id="tabs" aria-label="Compiler phases"><button data-tab="overview" class="active">Overview</button><button data-tab="tokens">Lexical</button><button data-tab="ast">Syntax / AST</button><button data-tab="semantic">Semantic</button><button data-tab="tac">TAC</button><button data-tab="optimized">Optimized</button><button data-tab="target">Target</button><button data-tab="execution">Execution</button><button data-tab="dfa">DFA Lexer</button><button data-tab="firstfollow">FIRST/FOLLOW</button><button data-tab="ll1">LL(1)</button><button data-tab="lr0">LR(0) Items</button><button data-tab="slr">SLR(1)</button><button data-tab="opprec">Op-Precedence</button></nav><div id="output" class="output"><div class="empty">Compile the example to inspect each compiler phase.</div></div></section>
+<section class="panel"><div id="status" class="status">Ready.</div><nav class="tabs" id="tabs" aria-label="Compiler phases"><button data-tab="overview" class="active">Overview</button><button data-tab="tokens">Lexical</button><button data-tab="ast">Syntax / AST</button><button data-tab="semantic">Semantic</button><button data-tab="tac">TAC</button><button data-tab="optimized">Optimized</button><button data-tab="target">Target</button><button data-tab="execution">Execution</button><button data-tab="dfa">DFA Lexer</button><button data-tab="firstfollow">FIRST/FOLLOW</button><button data-tab="ll1">LL(1)</button><button data-tab="lr0">LR(0) Items</button><button data-tab="slr">SLR(1)</button><button data-tab="clr1">CLR(1)</button><button data-tab="lalr1">LALR(1)</button><button data-tab="opprec">Op-Precedence</button></nav><div id="output" class="output"><div class="empty">Compile the example to inspect each compiler phase.</div></div></section>
 </div>
 </main>
 <script>
@@ -918,7 +918,7 @@ function show(){
 }
 
 /* ===== Compiler theory tabs: DFA lexer, FIRST/FOLLOW, LL(1), LR(0), SLR(1), operator precedence ===== */
-const THEORY_TABS=['dfa','firstfollow','ll1','lr0','slr','opprec'];
+const THEORY_TABS=['dfa','firstfollow','ll1','lr0','slr','clr1','lalr1','opprec'];
 const GRAMMARS={
  'Expression (SLR / LR)':`E -> E + T | E - T | T
 T -> T * F | T / F | F
@@ -1197,6 +1197,77 @@ function deriveExprInput(src){
  return best?best.join(' '):'id';
 }
 
+/* ===== CLR(1) and LALR(1): LR(1) items carry a lookahead terminal ===== */
+// Canonical LR(1) collection. Item = {p, d, la}: production p, dot d, lookahead la.
+function buildCanonicalLR1(G){
+ const first=computeFirst(G);
+ const aug=G.start+"'";
+ const P=[{lhs:aug,rhs:[G.start]},...G.prods];
+ const nts=new Set([...G.nts,aug]);
+ const isNT=x=>nts.has(x);
+ const key=it=>`${it.p}.${it.d}.${it.la}`;
+ const closure=items=>{
+  const seen=new Map();const work=[...items];
+  while(work.length){
+   const it=work.pop(),k=key(it);
+   if(seen.has(k))continue;
+   seen.set(k,it);
+   const rhs=P[it.p].rhs,B=rhs[it.d];
+   if(B!==undefined&&isNT(B)){
+    const r=firstOfSeq(first,G.nts,rhs.slice(it.d+1));
+    const las=[...r.set];if(r.eps)las.push(it.la);
+    P.forEach((pr,idx)=>{if(pr.lhs===B)for(const b of las)work.push({p:idx,d:0,la:b});});
+   }
+  }
+  return[...seen.values()].sort((a,b)=>a.p-b.p||a.d-b.d||a.la.localeCompare(b.la));
+ };
+ const goTo=(I,X)=>{const moved=I.filter(it=>P[it.p].rhs[it.d]===X).map(it=>({p:it.p,d:it.d+1,la:it.la}));return moved.length?closure(moved):null;};
+ const stateKey=I=>I.map(key).join(';');
+ const states=[closure([{p:0,d:0,la:'$'}])],index=new Map([[stateKey(states[0]),0]]),edges=[];
+ for(let s=0;s<states.length;s++){
+  const syms=new Set();
+  for(const it of states[s]){const x=P[it.p].rhs[it.d];if(x!==undefined)syms.add(x);}
+  for(const X of syms){
+   const J=goTo(states[s],X);if(!J)continue;
+   const k=stateKey(J);
+   if(!index.has(k)){index.set(k,states.length);states.push(J);}
+   edges.push({from:s,sym:X,to:index.get(k)});
+  }
+ }
+ return{P,states,edges,aug,isNT};
+}
+// Merge LR(1) states that have the same LR(0) core (same productions and dots). Lookaheads are unioned.
+function mergeLALR(canon){
+ const coreOf=I=>[...new Set(I.map(it=>`${it.p}.${it.d}`))].sort().join(';');
+ const idx=new Map(),map=[],groups=[];
+ canon.states.forEach((I,s)=>{const c=coreOf(I);if(!idx.has(c)){idx.set(c,groups.length);groups.push([]);}const m=idx.get(c);map[s]=m;groups[m].push(...I);});
+ const states=groups.map(items=>{const seen=new Map();for(const it of items)seen.set(`${it.p}.${it.d}.${it.la}`,it);return[...seen.values()].sort((a,b)=>a.p-b.p||a.d-b.d||a.la.localeCompare(b.la));});
+ const e2=new Map();
+ for(const e of canon.edges){const f=map[e.from],t=map[e.to];e2.set(`${f}|${e.sym}|${t}`,{from:f,sym:e.sym,to:t});}
+ return{P:canon.P,states,edges:[...e2.values()],aug:canon.aug,isNT:canon.isNT,map};
+}
+// ACTION/GOTO table from LR(1)-style items. A reduce item is placed on its own lookahead.
+function tableFromItems(lr){
+ const {P,states,edges,aug,isNT}=lr;
+ const action=new Map(),gotoT=new Map(),conflicts=[];
+ const put=(s,a,act)=>{const k=`${s}|${a}`,old=action.get(k);if(old===undefined)action.set(k,act);else if(old!==act)conflicts.push(`State I${s}, on '${a}': ${old} vs ${act}`);};
+ for(const e of edges){if(isNT(e.sym))gotoT.set(`${e.from}|${e.sym}`,e.to);else put(e.from,e.sym,'s'+e.to);}
+ states.forEach((I,s)=>{for(const it of I){
+  if(it.d!==P[it.p].rhs.length)continue;
+  if(P[it.p].lhs===aug)put(s,'$','acc');
+  else put(s,it.la,'r'+it.p);
+ }});
+ return{action,goto:gotoT,conflicts};
+}
+const lr1ItemStr=(P,it)=>{const r=[...P[it.p].rhs];r.splice(it.d,0,'·');return `${P[it.p].lhs} → ${r.join(' ')}, ${it.la}`;};
+function lr1TableHTML(G,lr,tab){
+ const terms=[...G.terms,'$'],nts=[...G.nts];
+ const rows=lr.states.map((_,s)=>[`I${s}`,...terms.map(a=>esc(tab.action.get(`${s}|${a}`)||'')),...nts.map(n=>{const v=tab.goto.get(`${s}|${n}`);return v!==undefined?String(v):'';})]);
+ return table(['State',...terms,...nts],rows);
+}
+function lr1Legend(lr){return lr.P.slice(1).map((p,k)=>`r${k+1}: ${prodStr(p)}`).join('\n');}
+function lr1Trace(lr,tab,input){const tr=traceSLR({P:lr.P},tab,input);return table(['Stack','Input','Action'],tr.rows.map(r=>[esc(r.stack),esc(r.input),esc(r.action)]))+`<p class="${tr.ok?'success':'error'}">${tr.ok?'Input accepted.':'Input rejected.'}</p>`;}
+
 /* ----- Theory views ----- */
 function theoryControls(withGrammar,withInput=true){
  const opts=Object.keys(GRAMMARS).map(k=>`<option value="${esc(k)}"${k===theory.preset?' selected':''}>${esc(k)}</option>`).join('');
@@ -1262,6 +1333,32 @@ function opprecView(){
   `<h3>Parse trace for "${esc(theory.input)}"</h3>`+table(['Stack','Input','Action'],tr.rows.map(r=>[esc(r.stack),esc(r.input),esc(r.action)]))+
   `<p class="${tr.ok?'success':'error'}">${tr.ok?'Input accepted.':'Input rejected.'}</p>`;
 }
+function clr1View(){
+ const G=parseGrammar(theory.grammar);
+ const lr=buildCanonicalLR1(G);const tab=tableFromItems(lr);
+ const blocks=lr.states.map((I,s)=>`I${s}:\n`+I.map(it=>'    '+lr1ItemStr(lr.P,it)).join('\n'));
+ const note=tab.conflicts.length?`<div class="issue"><strong>Not CLR(1)</strong><br>${tab.conflicts.map(esc).join('<br>')}</div>`:`<p class="success">No conflicts: the grammar is CLR(1). ${lr.states.length} canonical LR(1) states.</p>`;
+ return '<h2>CLR(1) parsing table</h2><p class="muted">Canonical LR(1): each item carries a lookahead, so a reduce is only chosen when the lookahead can really follow. This is the most powerful LR method here, but it produces the most states.</p>'+
+  theoryControls(true)+note+
+  `<h3>States with lookaheads</h3><pre>${esc(blocks.join('\n\n'))}</pre>`+
+  `<h3>ACTION and GOTO table</h3>`+lr1TableHTML(G,lr,tab)+
+  `<h3>Productions</h3><pre>${esc(lr1Legend(lr))}</pre>`+
+  `<h3>Parse trace for "${esc(theory.input)}"</h3>`+lr1Trace(lr,tab,theory.input);
+}
+function lalr1View(){
+ const G=parseGrammar(theory.grammar);
+ const canon=buildCanonicalLR1(G);const lr=mergeLALR(canon);const tab=tableFromItems(lr);
+ const blocks=lr.states.map((I,s)=>`I${s}:\n`+I.map(it=>'    '+lr1ItemStr(lr.P,it)).join('\n'));
+ const merges=canon.states.map((_,s)=>`CLR I${s} → LALR I${lr.map[s]}`).join('\n');
+ const note=tab.conflicts.length?`<div class="issue"><strong>Not LALR(1)</strong><br>${tab.conflicts.map(esc).join('<br>')}</div>`:`<p class="success">No conflicts: the grammar is LALR(1). ${canon.states.length} CLR states were merged into ${lr.states.length} LALR states.</p>`;
+ return '<h2>LALR(1) parsing table</h2><p class="muted">LALR(1) merges CLR(1) states that have the same LR(0) core, which keeps the table as small as SLR(1) while keeping lookaheads. Merging can create reduce/reduce conflicts that CLR(1) does not have.</p>'+
+  theoryControls(true)+note+
+  `<h3>States with merged lookaheads</h3><pre>${esc(blocks.join('\n\n'))}</pre>`+
+  `<h3>How CLR states were merged</h3><pre>${esc(merges)}</pre>`+
+  `<h3>ACTION and GOTO table</h3>`+lr1TableHTML(G,lr,tab)+
+  `<h3>Productions</h3><pre>${esc(lr1Legend(lr))}</pre>`+
+  `<h3>Parse trace for "${esc(theory.input)}"</h3>`+lr1Trace(lr,tab,theory.input);
+}
 function renderTheory(tab){
  try{
   if(tab==='ll1'&&!theory.llVisited){theory.llVisited=true;if(theory.preset==='Expression (SLR / LR)'){theory.preset='Expression (LL(1) form)';theory.grammar=GRAMMARS[theory.preset];}}
@@ -1271,6 +1368,8 @@ function renderTheory(tab){
   if(tab==='ll1')return ll1View();
   if(tab==='lr0')return lr0View();
   if(tab==='slr')return slrView();
+  if(tab==='clr1')return clr1View();
+  if(tab==='lalr1')return lalr1View();
  }catch(e){
   return theoryControls(tab!=='dfa'&&tab!=='opprec')+`<div class="issue"><strong>Grammar or input error</strong><br>${esc(e.message)}<br>Fix the productions above (or the input) and press Analyze.</div>`;
  }
@@ -1356,6 +1455,14 @@ function runSelfTests(){
  check('Assignment grammar: FIRST(S) is {id} and FOLLOW(E) is {$, +, )}',()=>{const G=parseGrammar(GRAMMARS['Assignment statement']);const F=computeFirst(G),FO=computeFollow(G,F);return setOf(F,'S')==='id'&&setOf(FO,'E')==='$ ) +';});
  check('FIRST/FOLLOW tab shows a different result for a different grammar',()=>{const a=theory.grammar,b=theory.preset;theory.grammar=GRAMMARS['Assignment statement'];const h1=renderTheory('firstfollow');theory.grammar=GRAMMARS['Expression (SLR / LR)'];const h2=renderTheory('firstfollow');theory.grammar=a;theory.preset=b;return h1!==h2;});
  check('Grammar tabs always show an Analyze button',()=>['firstfollow','ll1','lr0','slr'].every(t=>/id="theoryRun"/.test(renderTheory(t))));
+ check('CLR(1) accepts id + id * id with no conflicts',()=>{const G=parseGrammar(GRAMMARS['Expression (SLR / LR)']);const lr=buildCanonicalLR1(G);const tab=tableFromItems(lr);return tab.conflicts.length===0&&traceSLR({P:lr.P},tab,'id + id * id').ok;});
+ check('LALR(1) accepts id + id * id with no conflicts',()=>{const G=parseGrammar(GRAMMARS['Expression (SLR / LR)']);const lr=mergeLALR(buildCanonicalLR1(G));const tab=tableFromItems(lr);return tab.conflicts.length===0&&traceSLR({P:lr.P},tab,'id + id * id').ok;});
+ check('LALR(1) never has more states than CLR(1)',()=>{const G=parseGrammar(GRAMMARS['Expression (SLR / LR)']);const c=buildCanonicalLR1(G);return mergeLALR(c).states.length<=c.states.length;});
+ check('Ambiguous grammar E -> E + E | id is not CLR(1)',()=>{const G=parseGrammar('E -> E + E | id');return tableFromItems(buildCanonicalLR1(G)).conflicts.length>0;});
+ const G_LR1=parseGrammar("S -> a E a | b E b | a F b | b F a\nE -> e\nF -> e");
+ check('Classic grammar is CLR(1) but not LALR(1)',()=>{const c=tableFromItems(buildCanonicalLR1(G_LR1)).conflicts.length===0;const l=tableFromItems(mergeLALR(buildCanonicalLR1(G_LR1))).conflicts.length>0;return c&&l;});
+ check('CLR(1) accepts a e a in the classic grammar',()=>{const lr=buildCanonicalLR1(G_LR1);const tab=tableFromItems(lr);return traceSLR({P:lr.P},tab,'a e a').ok;});
+ check('CLR and LALR tabs render for the default grammar',()=>{theory.preset='Expression (SLR / LR)';theory.grammar=GRAMMARS[theory.preset];return /No conflicts/.test(renderTheory('clr1'))&&/No conflicts/.test(renderTheory('lalr1'));});
  const pass=cases.filter(x=>x.ok).length;
  $('status').className=pass===cases.length?'status good':'status bad';
  $('status').textContent=`Self-tests: ${pass}/${cases.length} passed.`;
